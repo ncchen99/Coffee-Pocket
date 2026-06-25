@@ -7,6 +7,7 @@ import { registerServiceWorker } from "./registerServiceWorker";
 import App from "./App";
 import "mapbox-gl/dist/mapbox-gl.css";
 import "./styles/index.css";
+import "./lib/firebase";
 
 // 在 React mount 前先套用主題,避免「沒有 Topbar 的頁面(口袋 / 個人)
 // 重新整理後抓不到 data-theme,被 daisyUI 切回預設色」的閃爍與走樣。
