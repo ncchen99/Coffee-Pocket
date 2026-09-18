@@ -1,5 +1,5 @@
-const CACHE_NAME = "coffee-pocket-v2";
-const APP_SHELL = ["/", "/site.webmanifest"];
+const CACHE_NAME = "coffee-pocket-v3";
+const APP_SHELL = ["/", "/site.webmanifest", "/site-dark.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
