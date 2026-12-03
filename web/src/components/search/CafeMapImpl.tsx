@@ -63,22 +63,64 @@ const COFFEE_PATHS = `
   <path d="M5.95 20.61C2.57 18.02 2.07 14.34 2 10.5C1.97 8.84 2.45 8.5 4.66 8.5H15.34C17.55 8.5 18.03 8.84 18 10.5C17.93 14.34 17.43 18.02 14.05 20.61C13.09 21.35 12.28 21.5 10.92 21.5H9.08C7.72 21.5 6.91 21.35 5.95 20.61Z"/>
   <path d="M11.31 2.5C10.76 2.84 10 4 10 5.5M7.54 4C7.54 4 7 4.5 7 5.5M14 4C13.73 4.17 13.5 5 13.5 5.5"/>`;
 
-const ICON_PX = 18;
 const ICON_RATIO = 3;
 
-function loadCoffeeIcon(color: string): Promise<ImageData> {
-  const size = ICON_PX * ICON_RATIO;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${COFFEE_PATHS}</svg>`;
+function loadPinSprite(opts: {
+  bg: string;
+  fg: string;
+  ring: string;
+  radius: number;
+  ringWidth: number;
+  iconSize: number;
+  shadowBlur: number;
+  shadowOffsetY: number;
+}): Promise<ImageData> {
+  const { bg, fg, ring, radius, ringWidth, iconSize, shadowBlur, shadowOffsetY } = opts;
+  const pad = Math.ceil(ringWidth + shadowBlur + shadowOffsetY + 2);
+  const logical = (radius + pad) * 2;
+  const px = logical * ICON_RATIO;
+  const cx = logical / 2;
+  const cy = logical / 2;
+
+  const iconPx = Math.round(iconSize * ICON_RATIO);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${iconPx}" height="${iconPx}" fill="none" stroke="${fg}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${COFFEE_PATHS}</svg>`;
+
   return new Promise((resolve, reject) => {
-    const img = new Image(size, size);
+    const img = new Image(iconPx, iconPx);
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
+      canvas.width = px;
+      canvas.height = px;
       const ctx = canvas.getContext("2d");
       if (!ctx) return reject(new Error("no 2d context"));
-      ctx.drawImage(img, 0, 0, size, size);
-      resolve(ctx.getImageData(0, 0, size, size));
+
+      ctx.scale(ICON_RATIO, ICON_RATIO);
+
+      // 1. Circle + drop shadow (atomic with the cup so overlapping pins stack cleanly)
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.30)";
+      ctx.shadowBlur = shadowBlur;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = shadowOffsetY;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.restore();
+
+      // 2. Crisp ring separating overlapping circles cleanly
+      if (ringWidth > 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius - ringWidth / 2, 0, Math.PI * 2);
+        ctx.strokeStyle = ring;
+        ctx.lineWidth = ringWidth;
+        ctx.stroke();
+      }
+
+      // 3. Coffee cup centered inside the circle
+      ctx.drawImage(img, cx - iconSize / 2, cy - iconSize / 2, iconSize, iconSize);
+
+      resolve(ctx.getImageData(0, 0, px, px));
     };
     img.onerror = reject;
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -86,15 +128,16 @@ function loadCoffeeIcon(color: string): Promise<ImageData> {
 }
 
 const SOURCE_ID = "cp-cafes";
-const L_SHADOW = "cp-cafe-shadow";
-const L_CIRCLE = "cp-cafe-circle";
-const L_ICON = "cp-cafe-icon";
+const L_PIN = "cp-cafe-pin";
 const L_LABEL = "cp-cafe-label";
-const L_ACTIVE_CIRCLE = "cp-cafe-active-circle";
-const L_ACTIVE_ICON = "cp-cafe-active-icon";
+const L_ACTIVE_PIN = "cp-cafe-active-pin";
 const L_ACTIVE_LABEL = "cp-cafe-active-label";
-const CLICKABLE_LAYERS = [L_ACTIVE_CIRCLE, L_ACTIVE_LABEL, L_CIRCLE, L_LABEL];
+const CLICKABLE_LAYERS = [L_ACTIVE_PIN, L_ACTIVE_LABEL, L_PIN, L_LABEL];
 const LABEL_FONT = ["DIN Pro Medium", "Arial Unicode MS Regular"];
+
+function pinImageName(theme: ThemeName, active: boolean) {
+  return active ? `cp-pin-active-${theme}` : `cp-pin-${theme}`;
+}
 
 function toGeoJSON(cafes: CafeCard[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
@@ -118,44 +161,20 @@ function inactiveFilter(id: string | null): mapboxgl.FilterSpecification {
 
 function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
   const p = PALETTE[theme];
-  const iconName = `cp-coffee-${theme}`;
   map.addSource(SOURCE_ID, { type: "geojson", data: toGeoJSON([]), promoteId: "id" });
   // `slot: "top"` keeps markers above Standard-style basemap content.
   // `*-emissive-strength: 1` prevents Mapbox Standard's `dusk` (dark mode)
-  // 3D lighting from dimming marker circles, icons, and labels into muddy brown.
+  // 3D lighting from dimming marker pins and labels into muddy brown.
+  // Each pin sprite bakes shadow + circle + cup atomically so overlapping
+  // markers stack one circle cleanly above another instead of stacking cups.
   map.addLayer({
-    id: L_SHADOW,
-    type: "circle",
-    source: SOURCE_ID,
-    slot: "top",
-    filter: inactiveFilter(null),
-    paint: {
-      "circle-radius": 17,
-      "circle-color": "rgba(0,0,0,0.28)",
-      "circle-blur": 0.6,
-      "circle-translate": [0, 1],
-    },
-  });
-  map.addLayer({
-    id: L_CIRCLE,
-    type: "circle",
-    source: SOURCE_ID,
-    slot: "top",
-    filter: inactiveFilter(null),
-    paint: {
-      "circle-radius": 16,
-      "circle-color": p.bg,
-      "circle-emissive-strength": 1,
-    },
-  });
-  map.addLayer({
-    id: L_ICON,
+    id: L_PIN,
     type: "symbol",
     source: SOURCE_ID,
     slot: "top",
     filter: inactiveFilter(null),
     layout: {
-      "icon-image": iconName,
+      "icon-image": pinImageName(theme, false),
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
     },
@@ -188,28 +207,13 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
   });
   // Active cafe — drawn last, larger, always visible.
   map.addLayer({
-    id: L_ACTIVE_CIRCLE,
-    type: "circle",
-    source: SOURCE_ID,
-    slot: "top",
-    filter: activeFilter(null),
-    paint: {
-      "circle-radius": 19,
-      "circle-color": p.activeBg,
-      "circle-stroke-width": 2,
-      "circle-stroke-color": p.halo,
-      "circle-emissive-strength": 1,
-    },
-  });
-  map.addLayer({
-    id: L_ACTIVE_ICON,
+    id: L_ACTIVE_PIN,
     type: "symbol",
     source: SOURCE_ID,
     slot: "top",
     filter: activeFilter(null),
     layout: {
-      "icon-image": iconName,
-      "icon-size": 1.18,
+      "icon-image": pinImageName(theme, true),
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
     },
@@ -243,19 +247,19 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
 }
 
 function applyLayerTheme(map: mapboxgl.Map, theme: ThemeName) {
-  if (!map.getLayer(L_CIRCLE)) return;
+  if (!map.getLayer(L_PIN)) return;
   const p = PALETTE[theme];
-  const iconName = `cp-coffee-${theme}`;
-  map.setPaintProperty(L_CIRCLE, "circle-color", p.bg);
+  const normalImg = pinImageName(theme, false);
+  const activeImg = pinImageName(theme, true);
   map.setPaintProperty(L_LABEL, "text-color", p.bg);
   map.setPaintProperty(L_LABEL, "text-halo-color", p.halo);
-  map.setPaintProperty(L_ACTIVE_CIRCLE, "circle-color", p.activeBg);
-  map.setPaintProperty(L_ACTIVE_CIRCLE, "circle-stroke-color", p.halo);
   map.setPaintProperty(L_ACTIVE_LABEL, "text-color", p.activeBg);
   map.setPaintProperty(L_ACTIVE_LABEL, "text-halo-color", p.halo);
-  if (map.hasImage(iconName)) {
-    map.setLayoutProperty(L_ICON, "icon-image", iconName);
-    map.setLayoutProperty(L_ACTIVE_ICON, "icon-image", iconName);
+  if (map.hasImage(normalImg)) {
+    map.setLayoutProperty(L_PIN, "icon-image", normalImg);
+  }
+  if (map.hasImage(activeImg)) {
+    map.setLayoutProperty(L_ACTIVE_PIN, "icon-image", activeImg);
   }
 }
 
@@ -317,12 +321,9 @@ export default function CafeMapImpl({
     const id = findCafe(activeIdRef.current)?.id ?? null;
     const active = activeFilter(id);
     const inactive = inactiveFilter(id);
-    map.setFilter(L_SHADOW, inactive);
-    map.setFilter(L_CIRCLE, inactive);
-    map.setFilter(L_ICON, inactive);
+    map.setFilter(L_PIN, inactive);
     map.setFilter(L_LABEL, inactive);
-    map.setFilter(L_ACTIVE_CIRCLE, active);
-    map.setFilter(L_ACTIVE_ICON, active);
+    map.setFilter(L_ACTIVE_PIN, active);
     map.setFilter(L_ACTIVE_LABEL, active);
   };
 
@@ -369,15 +370,53 @@ export default function CafeMapImpl({
         syncData();
         syncActiveFilter();
       }
-      // Icons are rasterized async; layers just show no icon until they're ready.
+      // Rasterize atomic pin sprites (shadow + circle + ring + cup) for both themes.
       (["coffee-paper", "coffee-roast"] as ThemeName[]).forEach((t) => {
-        const name = `cp-coffee-${t}`;
-        if (map.hasImage(name)) return;
-        loadCoffeeIcon(PALETTE[t].fg)
-          .then((data) => {
-            if (!map.hasImage(name)) map.addImage(name, data, { pixelRatio: ICON_RATIO });
+        const p = PALETTE[t];
+        const normalName = pinImageName(t, false);
+        if (!map.hasImage(normalName)) {
+          loadPinSprite({
+            bg: p.bg,
+            fg: p.fg,
+            ring: p.halo,
+            radius: 16,
+            ringWidth: 1.25,
+            iconSize: 18,
+            shadowBlur: 4,
+            shadowOffsetY: 1,
           })
-          .catch(() => {});
+            .then((data) => {
+              if (!map.hasImage(normalName)) {
+                map.addImage(normalName, data, { pixelRatio: ICON_RATIO });
+                if (t === readTheme() && map.getLayer(L_PIN)) {
+                  map.setLayoutProperty(L_PIN, "icon-image", normalName);
+                }
+              }
+            })
+            .catch(() => {});
+        }
+        const activeName = pinImageName(t, true);
+        if (!map.hasImage(activeName)) {
+          loadPinSprite({
+            bg: p.activeBg,
+            fg: p.fg,
+            ring: p.halo,
+            radius: 19,
+            ringWidth: 2,
+            iconSize: 21,
+            shadowBlur: 6,
+            shadowOffsetY: 2,
+          })
+            .then((data) => {
+              if (!map.hasImage(activeName)) {
+                map.addImage(activeName, data, { pixelRatio: ICON_RATIO });
+                if (t === readTheme() && map.getLayer(L_ACTIVE_PIN)) {
+                  map.setLayoutProperty(L_ACTIVE_PIN, "icon-image", activeName);
+                }
+              }
+            })
+            .catch(() => {});
+        }
       });
     });
 
