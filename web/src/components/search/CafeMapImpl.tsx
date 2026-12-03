@@ -112,17 +112,23 @@ const NO_MATCH = "__none__";
 function activeFilter(id: string | null): mapboxgl.FilterSpecification {
   return ["==", ["get", "id"], id ?? NO_MATCH];
 }
+function inactiveFilter(id: string | null): mapboxgl.FilterSpecification {
+  return ["!=", ["get", "id"], id ?? NO_MATCH];
+}
 
 function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
   const p = PALETTE[theme];
   const iconName = `cp-coffee-${theme}`;
   map.addSource(SOURCE_ID, { type: "geojson", data: toGeoJSON([]), promoteId: "id" });
   // `slot: "top"` keeps markers above Standard-style basemap content.
+  // `*-emissive-strength: 1` prevents Mapbox Standard's `dusk` (dark mode)
+  // 3D lighting from dimming marker circles, icons, and labels into muddy brown.
   map.addLayer({
     id: L_SHADOW,
     type: "circle",
     source: SOURCE_ID,
     slot: "top",
+    filter: inactiveFilter(null),
     paint: {
       "circle-radius": 17,
       "circle-color": "rgba(0,0,0,0.28)",
@@ -135,17 +141,26 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
     type: "circle",
     source: SOURCE_ID,
     slot: "top",
-    paint: { "circle-radius": 16, "circle-color": p.bg },
+    filter: inactiveFilter(null),
+    paint: {
+      "circle-radius": 16,
+      "circle-color": p.bg,
+      "circle-emissive-strength": 1,
+    },
   });
   map.addLayer({
     id: L_ICON,
     type: "symbol",
     source: SOURCE_ID,
     slot: "top",
+    filter: inactiveFilter(null),
     layout: {
       "icon-image": iconName,
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
+    },
+    paint: {
+      "icon-emissive-strength": 1,
     },
   });
   map.addLayer({
@@ -154,6 +169,7 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
     source: SOURCE_ID,
     slot: "top",
     minzoom: 13,
+    filter: inactiveFilter(null),
     layout: {
       "text-field": ["get", "name"],
       "text-font": LABEL_FONT,
@@ -163,7 +179,12 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
       "text-max-width": 11,
       "text-optional": true,
     },
-    paint: { "text-color": p.bg, "text-halo-color": p.halo, "text-halo-width": 1.6 },
+    paint: {
+      "text-color": p.bg,
+      "text-halo-color": p.halo,
+      "text-halo-width": 1.6,
+      "text-emissive-strength": 1,
+    },
   });
   // Active cafe — drawn last, larger, always visible.
   map.addLayer({
@@ -177,6 +198,7 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
       "circle-color": p.activeBg,
       "circle-stroke-width": 2,
       "circle-stroke-color": p.halo,
+      "circle-emissive-strength": 1,
     },
   });
   map.addLayer({
@@ -190,6 +212,9 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
       "icon-size": 1.18,
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
+    },
+    paint: {
+      "icon-emissive-strength": 1,
     },
   });
   map.addLayer({
@@ -208,7 +233,12 @@ function addCafeLayers(map: mapboxgl.Map, theme: ThemeName) {
       "text-allow-overlap": true,
       "text-ignore-placement": true,
     },
-    paint: { "text-color": p.activeBg, "text-halo-color": p.halo, "text-halo-width": 1.8 },
+    paint: {
+      "text-color": p.activeBg,
+      "text-halo-color": p.halo,
+      "text-halo-width": 1.8,
+      "text-emissive-strength": 1,
+    },
   });
 }
 
@@ -285,10 +315,15 @@ export default function CafeMapImpl({
     const map = mapRef.current;
     if (!map || !layersReadyRef.current) return;
     const id = findCafe(activeIdRef.current)?.id ?? null;
-    const f = activeFilter(id);
-    map.setFilter(L_ACTIVE_CIRCLE, f);
-    map.setFilter(L_ACTIVE_ICON, f);
-    map.setFilter(L_ACTIVE_LABEL, f);
+    const active = activeFilter(id);
+    const inactive = inactiveFilter(id);
+    map.setFilter(L_SHADOW, inactive);
+    map.setFilter(L_CIRCLE, inactive);
+    map.setFilter(L_ICON, inactive);
+    map.setFilter(L_LABEL, inactive);
+    map.setFilter(L_ACTIVE_CIRCLE, active);
+    map.setFilter(L_ACTIVE_ICON, active);
+    map.setFilter(L_ACTIVE_LABEL, active);
   };
 
   const syncData = () => {
