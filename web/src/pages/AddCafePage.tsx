@@ -7,10 +7,12 @@ import {
   Loading03Icon,
   Location01Icon,
   CheckmarkCircle02Icon,
+  Coffee02Icon,
 } from "@hugeicons/core-free-icons";
 import { Topbar } from "@/components/layout/Topbar";
 import { useIsDesktop } from "@/components/layout/Responsive";
 import { searchPlaces, recommendCafe, type PlaceSearchResult } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 
 /**
  * 「推薦咖啡廳」全螢幕頁。
@@ -24,6 +26,46 @@ import { searchPlaces, recommendCafe, type PlaceSearchResult } from "@/lib/api";
  * 不做 real-time search — Places API 每次呼叫都要錢。
  */
 export default function AddCafePage() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="h-full w-full bg-base-100" />;
+  if (!user) return <AddCafeLoginPrompt />;
+  return <AddCafeForm />;
+}
+
+/**
+ * 未登入時的友善提示 —— `search-places` 與 `cafe_recommendations` 都需要登入,
+ * 直接讓使用者打 API 只會拿到 401。
+ */
+function AddCafeLoginPrompt() {
+  const navigate = useNavigate();
+  const isDesktop = useIsDesktop();
+  return (
+    <div className="flex h-full flex-col bg-base-100">
+      {isDesktop && <Topbar variant="desktop" />}
+      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+        <HugeiconsIcon icon={Coffee02Icon} size={36} strokeWidth={1.5} className="text-base-content/70" />
+        <h1 className="mt-3 text-lg font-bold">登入後即可推薦咖啡廳</h1>
+        <p className="mt-1 max-w-xs text-sm text-base-content/60">
+          推薦店家需要登入，方便我們追蹤處理進度並避免濫用。
+        </p>
+        <div className="mt-6 flex gap-2">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/", { replace: true }))}
+            className="btn btn-ghost btn-sm"
+          >
+            返回
+          </button>
+          <button type="button" onClick={() => navigate("/login")} className="btn btn-primary btn-sm">
+            前往登入
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddCafeForm() {
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
   const inputRef = useRef<HTMLInputElement>(null);

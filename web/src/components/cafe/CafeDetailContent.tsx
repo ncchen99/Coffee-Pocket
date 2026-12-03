@@ -23,6 +23,7 @@ import { useVoteTag, useClearVote, useUserVotesForCafe, useDeleteCafeTag } from 
 import { useAuth } from "@/hooks/useAuth";
 import { formatDistance, formatPriceLevel, orderHoursFromToday } from "@/lib/format";
 import { shareUrl } from "@/lib/share";
+import { safeHttpUrl } from "@/lib/safeUrl";
 import type { CafeActions } from "@/hooks/useCafeActions";
 
 interface CafeDetailContentProps {
@@ -128,10 +129,12 @@ export function CafeDetailContent({
   }, [cafe.id, cafe.tags]);
 
   // 手機版地圖連結不加 target,讓系統能用 universal link 跳轉到 Google Maps App。
-  const mapLinkProps = cafe.google_url
+  const googleUrl = safeHttpUrl(cafe.google_url);
+  const websiteUrl = safeHttpUrl(cafe.website_url);
+  const mapLinkProps = googleUrl
     ? isDesktop
-      ? { href: cafe.google_url, target: "_blank" as const, rel: "noreferrer" }
-      : { href: cafe.google_url }
+      ? { href: googleUrl, target: "_blank" as const, rel: "noopener noreferrer" }
+      : { href: googleUrl }
     : null;
 
   // 把封面與其他照片合併成一條可橫向捲動的相簿。封面放第一張,後面接 photos。
@@ -397,7 +400,7 @@ export function CafeDetailContent({
         </>
       )}
 
-      {(cafe.phone || cafe.website_url) && (
+      {(cafe.phone || websiteUrl) && (
         <>
           <div className="divider mx-5" />
           <section className="px-5">
@@ -406,13 +409,13 @@ export function CafeDetailContent({
               {cafe.phone && (
                 <LinkItem icon={Call02Icon} label={cafe.phone} href={`tel:${cafe.phone}`} />
               )}
-              {cafe.website_url && (() => {
-                const isIg = /(?:^|\.)instagram\.com\//i.test(cafe.website_url);
+              {websiteUrl && (() => {
+                const isIg = /^https?:\/\/(?:[^/]*\.)?instagram\.com\//i.test(websiteUrl);
                 return (
                   <LinkItem
                     icon={isIg ? InstagramIcon : GlobeIcon}
                     label={isIg ? "Instagram" : "官方網站"}
-                    href={cafe.website_url}
+                    href={websiteUrl}
                     external
                   />
                 );
@@ -460,12 +463,9 @@ function GalleryImage({ src, isLazy, fetchPriority, onLoad }: GalleryImageProps)
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
+  // 固定 4:3 比例的格子:載入前後寬度一致 → 不再有 w-64 → auto 的寬度跳動 (CLS)。
   return (
-    <div
-      className={`relative h-full shrink-0 select-none overflow-hidden rounded-lg bg-base-200 transition-all duration-300 ${
-        isLoaded ? "" : "w-64 sm:w-72 md:w-80"
-      }`}
-    >
+    <div className="relative h-full aspect-[4/3] shrink-0 select-none overflow-hidden rounded-lg bg-base-200">
       {/* Skeleton 佔位與載入/錯誤狀態的 Fallback UI */}
       {!isLoaded && (
         <div className="absolute inset-0 flex items-center justify-center bg-base-300/40 skeleton">
@@ -481,8 +481,12 @@ function GalleryImage({ src, isLazy, fetchPriority, onLoad }: GalleryImageProps)
         <img
           src={src}
           alt=""
-          loading={isLazy ? "lazy" : undefined}
-          // @ts-ignore: 支援 React 18+ 版本的 fetchpriority 屬性
+          width={400}
+          height={300}
+          loading={isLazy ? "lazy" : "eager"}
+          decoding="async"
+          // React 18 只會透傳小寫的 fetchpriority 屬性(camelCase 要到 React 19)。
+          // @ts-ignore
           fetchpriority={fetchPriority}
           draggable={false}
           onLoad={() => {
@@ -493,8 +497,8 @@ function GalleryImage({ src, isLazy, fetchPriority, onLoad }: GalleryImageProps)
             setHasError(true);
             onLoad();
           }}
-          className={`h-full w-auto object-cover transition-opacity duration-300 ${
-            isLoaded ? "opacity-100" : "opacity-0 absolute pointer-events-none w-0 h-0"
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+            isLoaded ? "opacity-100" : "opacity-0"
           }`}
         />
       )}
@@ -720,7 +724,7 @@ function LinkItem({
   return (
     <li className="block">
       {href ? (
-        <a href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+        <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
           {inner}
         </a>
       ) : (

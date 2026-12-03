@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, Navigate, useMatch, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, AlertCircleIcon, CheckmarkCircle02Icon, Loading03Icon } from "@hugeicons/core-free-icons";
@@ -9,7 +9,6 @@ import { CafeMap } from "@/components/search/CafeMap";
 import { SearchSidebar, type SortKey } from "@/components/search/SearchSidebar";
 import { CafeDetailContent } from "@/components/cafe/CafeDetailContent";
 import { CafeActionModals } from "@/components/cafe/CafeActionModals";
-import { DesktopFilterPanel } from "@/components/search/DesktopFilterPanel";
 import { useSearchSelection } from "@/hooks/useSearchSelection";
 import { useAllCafes, useCafeDetail } from "@/hooks/useCafes";
 import { searchCafesLocal } from "@/lib/cafeFilter";
@@ -17,14 +16,24 @@ import { usePocketItems } from "@/hooks/usePockets";
 import { useCafeActions } from "@/hooks/useCafeActions";
 import { useUserLocation } from "@/context/UserLocationContext";
 import { haversineKm } from "@/lib/format";
+import { usePinyinVersion } from "@/lib/pinyinLazy";
+import { isOnboarded } from "@/lib/onboarding";
 import MapPage from "./pages/MapPage";
-import LoginPage from "./pages/LoginPage";
-import SettingsPage from "./pages/SettingsPage";
-import OnboardingPage, { isOnboarded } from "./pages/OnboardingPage";
-import DesktopProfilePage from "./pages/DesktopProfilePage";
-import DesktopPocketPage from "./pages/DesktopPocketPage";
-import DesktopSettingsPage from "./pages/DesktopSettingsPage";
-import AddCafePage from "./pages/AddCafePage";
+
+// 次要路由 / 面板 —— 延遲載入,不進入首屏 bundle。
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
+const DesktopProfilePage = lazy(() => import("./pages/DesktopProfilePage"));
+const DesktopPocketPage = lazy(() => import("./pages/DesktopPocketPage"));
+const DesktopSettingsPage = lazy(() => import("./pages/DesktopSettingsPage"));
+const AddCafePage = lazy(() => import("./pages/AddCafePage"));
+const DesktopFilterPanel = lazy(() =>
+  import("@/components/search/DesktopFilterPanel").then((m) => ({ default: m.DesktopFilterPanel })),
+);
+
+/** 全頁 lazy route 的載入佔位 —— 與 app 底色相同,不閃白。 */
+const PageFallback = <div className="h-screen w-full bg-base-100" />;
 export default function App() {
   const isDesktop = useIsDesktop();
   // 訂閱 location 以強制 App 在每次路由切換時 re-render —— 否則 `isOnboarded()`
@@ -105,6 +114,7 @@ export default function App() {
   if (isDesktop) {
     return (
       <>
+        <Suspense fallback={PageFallback}>
         <Routes>
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/login" element={isOnboarded() ? <LoginPage /> : <Navigate to="/onboarding" replace />} />
@@ -114,6 +124,7 @@ export default function App() {
           <Route path="/add-cafe" element={isOnboarded() ? <AddCafePage /> : <Navigate to="/onboarding" replace />} />
           <Route path="*" element={isOnboarded() ? <DesktopApp /> : <Navigate to="/onboarding" replace />} />
         </Routes>
+        </Suspense>
         {progressUI}
       </>
     );
@@ -124,6 +135,7 @@ export default function App() {
   // 只剩需要全螢幕 / 獨立流程的頁面 (login / settings / onboarding) 走獨立 route。
   return (
     <>
+      <Suspense fallback={PageFallback}>
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/login" element={isOnboarded() ? <LoginPage /> : <Navigate to="/onboarding" replace />} />
@@ -131,6 +143,7 @@ export default function App() {
         <Route path="/add-cafe" element={isOnboarded() ? <AddCafePage /> : <Navigate to="/onboarding" replace />} />
         <Route path="*" element={isOnboarded() ? <MapPage /> : <Navigate to="/onboarding" replace />} />
       </Routes>
+      </Suspense>
       {progressUI}
     </>
   );
@@ -208,7 +221,10 @@ function DesktopApp() {
   const tagsKey = tagsArr.join(",");
   const orKey = orSelected.join(",");
   // 即時 keyword：優先用 query（使用者正在輸入），其次才用 AI 解析時 set 的 keyword。
-  const liveKeyword = query.trim() || keyword || null;
+  // useDeferredValue:打字保持 60fps,200 筆掃描以較低優先度跑。
+  const deferredQuery = useDeferredValue(query);
+  const liveKeyword = deferredQuery.trim() || keyword || null;
+  const pinyinVersion = usePinyinVersion(liveKeyword);
   const searchResult = useMemo(() => {
     const cafes = searchCafesLocal(allCafes.data, {
       tags: tagsArr,
@@ -222,7 +238,7 @@ function DesktopApp() {
     });
     return { cafes, total: cafes.length };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allCafes.data, tagsKey, orKey, location?.lng, location?.lat, radiusM, openAt, liveKeyword, sortKey]);
+  }, [allCafes.data, tagsKey, orKey, location?.lng, location?.lat, radiusM, openAt, liveKeyword, sortKey, pinyinVersion]);
   const searchQuery = {
     data: searchResult,
     isLoading: allCafes.isLoading,
@@ -231,18 +247,22 @@ function DesktopApp() {
   // Pocket 模式 —— ?pocket=<id>。直接用 pocket items 取代 search 結果,
   // 並讓 CafeMap 透過 fitToCafesKey 把鏡頭帶到這批點上。
   const pocketItemsQuery = usePocketItems(pocketId);
-  const pocketCafes = (pocketItemsQuery.data ?? [])
-    .map((item) => item.cafe)
-    .filter((c): c is NonNullable<typeof c> => !!c)
-    .map((c) =>
-      // pocket items 沒有 PostGIS 算好的距離,client-side 用 haversine 補,
-      // 否則 SearchSidebar 顯示「距離 ↓」但每筆都是 0 公尺。
-      location
-        ? { ...c, distance_km: haversineKm(location, { lng: c.lng, lat: c.lat }) }
-        : c,
-    )
-    .sort((a, b) => (location ? a.distance_km - b.distance_km : 0));
-  const baseCafes = isPocketMode ? pocketCafes : (searchQuery.data?.cafes ?? []);
+  const pocketCafes = useMemo(
+    () =>
+      (pocketItemsQuery.data ?? [])
+        .map((item) => item.cafe)
+        .filter((c): c is NonNullable<typeof c> => !!c)
+        .map((c) =>
+          // pocket items 沒有 PostGIS 算好的距離,client-side 用 haversine 補,
+          // 否則 SearchSidebar 顯示「距離 ↓」但每筆都是 0 公尺。
+          location
+            ? { ...c, distance_km: haversineKm(location, { lng: c.lng, lat: c.lat }) }
+            : c,
+        )
+        .sort((a, b) => (location ? a.distance_km - b.distance_km : 0)),
+    [pocketItemsQuery.data, location],
+  );
+  const baseCafes = isPocketMode ? pocketCafes : searchResult.cafes;
 
   const detailQuery = useCafeDetail(displayed);
   const cafe = detailQuery.data ?? null;
@@ -255,15 +275,18 @@ function DesktopApp() {
   //
   //   重要:這個「補上 detail」只給 *地圖* 用,不能塞進 sidebar 列表 ——
   //   否則使用者搜尋時，被打開的詳細頁那家會混在搜尋結果裡誤導人。
-  const mapCafes =
-    cafe && !baseCafes.some((c) => c.id === cafe.id)
-      ? [
-          ...baseCafes,
-          location
-            ? { ...cafe, distance_km: haversineKm(location, { lng: cafe.lng, lat: cafe.lat }) }
-            : cafe,
-        ]
-      : baseCafes;
+  const mapCafes = useMemo(
+    () =>
+      cafe && !baseCafes.some((c) => c.id === cafe.id)
+        ? [
+            ...baseCafes,
+            location
+              ? { ...cafe, distance_km: haversineKm(location, { lng: cafe.lng, lat: cafe.lat }) }
+              : cafe,
+          ]
+        : baseCafes,
+    [cafe, baseCafes, location],
+  );
   const cafes = baseCafes; // sidebar 用的乾淨列表
   const totalCount = isPocketMode ? pocketCafes.length : (searchQuery.data?.total ?? 0);
 
@@ -280,6 +303,15 @@ function DesktopApp() {
   const activeId =
     mapCafes.find((c) => c.slug === activeIdent || c.id === activeIdent)?.id ?? activeIdent;
   const actions = useCafeActions(cafe?.id ?? null);
+
+  // 穩定的 marker click handler(以 ref 讀最新 mapCafes / 路徑)。
+  const markerCtxRef = useRef({ mapCafes, cafePath, navigate });
+  markerCtxRef.current = { mapCafes, cafePath, navigate };
+  const handleMarkerClick = useCallback((mid: string) => {
+    const { mapCafes: list, cafePath: toPath, navigate: nav } = markerCtxRef.current;
+    const c = list.find((x) => x.id === mid);
+    nav(toPath(c?.slug ?? mid));
+  }, []);
 
   return (
     <div className="flex h-screen flex-col bg-base-100">
@@ -317,10 +349,7 @@ function DesktopApp() {
             userLocation={location}
             paddingLeft={mapPaddingLeft}
             fitToCafesKey={isPocketMode ? `pocket:${pocketId}` : null}
-            onMarkerClick={(mid) => {
-              const c = mapCafes.find((x) => x.id === mid);
-              navigate(cafePath(c?.slug ?? mid));
-            }}
+            onMarkerClick={handleMarkerClick}
           />
           {/* 詳細欄 / 篩選欄做成絕對定位的覆蓋層,從地圖區左側滑入。
               CafeMap 的容器寬度全程不變,Mapbox 不會 resize/reproject,
@@ -334,6 +363,7 @@ function DesktopApp() {
           >
             {isFilterOpen ? (
               <div className="cp-anim-slide-in h-full">
+                <Suspense fallback={<div className="h-full bg-base-100" />}>
                 <DesktopFilterPanel
                   selected={selected}
                   onToggle={toggle}
@@ -349,6 +379,7 @@ function DesktopApp() {
                   radiusM={radiusM}
                   onRadiusMChange={setRadiusM}
                 />
+                </Suspense>
               </div>
             ) : detailQuery.isLoading && displayed ? (
               <div className="cp-anim-slide-in h-full p-6 space-y-3">

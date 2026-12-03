@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from functools import lru_cache
 from typing import Any
 
 import httpx
@@ -18,6 +19,17 @@ OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
 class LLMError(RuntimeError):
     pass
+
+
+@lru_cache(maxsize=1)
+def _http() -> httpx.Client:
+    """Module-level pooled client: keep-alive across the hundreds of calls a
+    pipeline run makes. httpx.Client is thread-safe, so concurrent workers can
+    share it. Per-call timeouts are passed on each request."""
+    return httpx.Client(
+        timeout=httpx.Timeout(90.0, connect=10.0),
+        limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+    )
 
 
 def chat_json(
@@ -50,19 +62,18 @@ def chat_json(
     last_err: Exception | None = None
     for attempt in range(max_retries + 1):
         try:
-            with httpx.Client(timeout=timeout) as client:
-                resp = client.post(OPENAI_URL, headers=headers, json=payload)
-                if resp.status_code == 429:
-                    # Exponential backoff for rate limits
-                    sleep_s = 5 * (2**attempt)
-                    logger.warning("OpenAI 429 — sleeping %ds", sleep_s)
-                    time.sleep(sleep_s)
-                    last_err = httpx.HTTPStatusError(
-                        "429", request=resp.request, response=resp
-                    )
-                    continue
-                resp.raise_for_status()
-                data = resp.json()
+            resp = _http().post(OPENAI_URL, headers=headers, json=payload, timeout=timeout)
+            if resp.status_code == 429:
+                # Exponential backoff for rate limits
+                sleep_s = 5 * (2**attempt)
+                logger.warning("OpenAI 429 — sleeping %ds", sleep_s)
+                time.sleep(sleep_s)
+                last_err = httpx.HTTPStatusError(
+                    "429", request=resp.request, response=resp
+                )
+                continue
+            resp.raise_for_status()
+            data = resp.json()
             content = data["choices"][0]["message"]["content"]
             return json.loads(content)
         except (httpx.HTTPError, KeyError, json.JSONDecodeError) as exc:

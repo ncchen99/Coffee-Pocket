@@ -11,7 +11,7 @@
  *   - distance 用 haversine 代替 PostGIS ST_Distance（差距 <0.1%）
  */
 
-import { pinyin } from "pinyin-pro";
+import { toQueryPinyinSync } from "./pinyinLazy";
 import { haversineKm, isCafeOpenAt } from "./format";
 import { filterKeysToDbGroups, filterKeysToDbOr, dbTagLabel } from "@/data/tagMapping";
 import type { CafeCard } from "@/types/cafe";
@@ -44,11 +44,13 @@ export function normalizeSearchText(t: string | null | undefined): string {
   return t.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
 }
 
-/** 把使用者輸入轉成無聲調拼音，與後端 name_pinyin 對齊。 */
+/**
+ * 把使用者輸入轉成無聲調拼音，與後端 name_pinyin 對齊。
+ * pinyin-pro 改為動態載入（見 pinyinLazy.ts）：CJK 查詢在載入完成前回傳 ""，
+ * 只用原字比對；載入後 usePinyinVersion() 觸發重算。
+ */
 export function toQueryPinyin(q: string): string {
-  if (!q) return "";
-  const syllables = pinyin(q, { toneType: "none", type: "array", nonZh: "consecutive" });
-  return syllables.map((s) => s.trim().toLowerCase()).filter(Boolean).join(" ");
+  return toQueryPinyinSync(q);
 }
 
 export function indexCafes(rows: RawCafe[]): IndexedCafe[] {

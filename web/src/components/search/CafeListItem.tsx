@@ -1,46 +1,64 @@
-import { useRef } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useIsDesktop } from "@/components/layout/Responsive";
+import { memo, useRef } from "react";
 import { Placeholder, TagBadge } from "@/components/primitives";
 import type { CafeCard } from "@/types/cafe";
 import clsx from "@/lib/clsx";
-import { formatDistance, isCafeOpenAt } from "@/lib/format";
+import { formatDistance } from "@/lib/format";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { StarIcon } from "@hugeicons/core-free-icons";
 
+export interface CafeOpenStatus {
+  open_now: boolean;
+  closes_at?: string;
+  opens_at?: string;
+}
+
 interface CafeListItemProps {
   cafe: CafeCard;
-  /** 已棄用 — 列表項目不再顯示序號前綴，但保留參數以維持呼叫端 API 相容。 */
-  index?: number;
   active?: boolean;
   size?: "sm" | "md" | "lg";
   /** 主排序欄位 — 影響右上角顯示距離或評分。預設 smart（顯示距離）。 */
   sortKey?: "smart" | "distance" | "rating";
+  /** 目標連結(含 query string),由父層計算 —— item 本身不訂閱 router。 */
+  href: string;
+  /** 營業狀態由父層在 render 時計算後傳入(primitive 欄位,利於 memo 比較)。 */
+  openNow: boolean;
+  closesAt?: string;
+  opensAt?: string;
+  /** 穩定 callback:導航到 href。 */
+  onNavigate: (href: string) => void;
+  /** 穩定 callback:hover / touchstart 預抓詳細資料。 */
+  onPrefetch?: (ident: string) => void;
   onHover?: (id: string | null) => void;
-  onClick?: () => void;
 }
 
-/** 列表項 — 桌面 (lg) / 手機 (sm/md) 共用。 */
-export function CafeListItem({
+const DIMS = { sm: "h-14 w-14", md: "h-16 w-16", lg: "h-24 w-24" } as const;
+const PX = { sm: 56, md: 64, lg: 96 } as const;
+
+/**
+ * 列表項 — 桌面 (lg) / 手機 (sm/md) 共用。
+ * React.memo + 只吃 primitive / 穩定 props:不再每項各自 useIsDesktop()(matchMedia)
+ * 與 useLocation()(router 訂閱),200 項列表在打字 / 篩選時只重繪真的變了的那幾項。
+ */
+export const CafeListItem = memo(function CafeListItem({
   cafe,
   active,
   size = "md",
   sortKey = "smart",
+  href,
+  openNow,
+  closesAt,
+  opensAt,
+  onNavigate,
+  onPrefetch,
   onHover,
-  onClick,
 }: CafeListItemProps) {
-  const isDesktop = useIsDesktop();
-  const locationObj = useLocation();
-  const navigate = useNavigate();
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const ident = cafe.slug ?? cafe.id;
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const touch = e.touches[0];
-    touchStartRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-      time: Date.now(),
-    };
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    onPrefetch?.(ident);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
@@ -50,44 +68,35 @@ export function CafeListItem({
     const dy = touch.clientY - touchStartRef.current.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     const elapsed = Date.now() - touchStartRef.current.time;
-
+    touchStartRef.current = null;
     // A real tap has very little movement and is quick (within 300ms)
     if (dist < 10 && elapsed < 300) {
       e.preventDefault();
-      onClick?.();
-      const targetPath = isDesktop && active ? "/" : `/cafe/${cafe.slug ?? cafe.id}`;
-      const dest = `${targetPath}${locationObj.search}`;
-      navigate(dest);
+      onNavigate(href);
     }
-    touchStartRef.current = null;
   };
 
-  // 在 render 時即時計算營業狀態 —— 避免 React Query 把 fetch 當下的時間點固化,
-  // 過了打烊時間後列表仍顯示「營業中」、與詳細頁不一致。
-  const liveStatus = cafe.business_hours
-    ? isCafeOpenAt(cafe.business_hours, new Date())
-    : { open_now: cafe.open_now, closes_at: cafe.closes_at ?? null, opens_at: cafe.opens_at ?? null };
-  const open_now = liveStatus.open_now;
-  const closes_at = liveStatus.closes_at ?? undefined;
-  const opens_at = liveStatus.opens_at ?? undefined;
-  const dims = {
-    sm: "h-14 w-14",
-    md: "h-16 w-16",
-    lg: "h-24 w-24",
-  }[size];
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // 保留新分頁 / 中鍵等原生行為。
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onNavigate(href);
+  };
 
-  // 再點一次已選中的項目就回首頁(關閉詳細區塊)。
+  const dims = DIMS[size];
+  const px = PX[size];
+
   return (
-    <Link
-      to={{
-        pathname: isDesktop && active ? "/" : `/cafe/${cafe.slug ?? cafe.id}`,
-        search: locationObj.search,
+    <a
+      href={href}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") onPrefetch?.(ident);
+        onHover?.(cafe.id);
       }}
-      onMouseEnter={() => onHover?.(cafe.id)}
-      onMouseLeave={() => onHover?.(null)}
+      onPointerLeave={() => onHover?.(null)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      onClick={() => onClick?.()}
+      onClick={handleClick}
       className={clsx(
         "flex gap-3 px-4 py-3 transition-colors hover:bg-base-200",
         active && "bg-base-200",
@@ -97,14 +106,14 @@ export function CafeListItem({
         <img
           src={cafe.cover_url}
           alt=""
+          width={px}
+          height={px}
           loading="lazy"
-          className={clsx(
-            dims,
-            "shrink-0 object-cover bg-base-200",
-          )}
+          decoding="async"
+          className={clsx(dims, "shrink-0 object-cover bg-base-200")}
           onError={(e) => {
-            // 圖片載入失敗 → 換成 placeholder background。
-            (e.currentTarget as HTMLImageElement).style.display = "none";
+            // 圖片載入失敗 → 換成 placeholder background(保留尺寸避免版面跳動)。
+            (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
           }}
         />
       ) : (
@@ -145,22 +154,18 @@ export function CafeListItem({
         <div
           className={clsx(
             "mt-1 text-[11px] font-medium",
-            open_now
-              ? "text-success"
-              : opens_at
-                ? "text-warning"
-                : "text-error"
+            openNow ? "text-success" : opensAt ? "text-warning" : "text-error",
           )}
         >
-          {open_now
-            ? closes_at
-              ? `營業中 · 至 ${closes_at}`
+          {openNow
+            ? closesAt
+              ? `營業中 · 至 ${closesAt}`
               : "營業中"
-            : opens_at
-              ? `尚未營業 · ${opens_at} 開門`
+            : opensAt
+              ? `尚未營業 · ${opensAt} 開門`
               : "已休息"}
         </div>
       </div>
-    </Link>
+    </a>
   );
-}
+});

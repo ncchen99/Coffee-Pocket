@@ -15,30 +15,13 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <script>
-      // Android Chrome bakes the manifest theme_color into the installed app as its status bar color,
-      // while the status bar icons follow the phone's system dark mode. Link the manifest that matches
-      // the system scheme so the app is installed with a readable status bar.
-      (function () {
-        try {
-          var mq = matchMedia("(prefers-color-scheme: dark)");
-          var sync = function () {
-            var link = document.querySelector("link[rel='manifest']");
-            if (link) link.setAttribute("href", mq.matches ? "/site-dark.webmanifest" : "/site.webmanifest");
-          };
-          sync();
-          mq.addEventListener("change", sync);
-        } catch (e) {}
-      })();
-    </script>
+    <link rel="preconnect" href="https://ztxehfpzmxzzhruitwso.supabase.co" crossorigin />
+    <link rel="preconnect" href="https://pub-4893735494db44a893374a2a7208e5a5.r2.dev" />
+    <link rel="preconnect" href="https://api.mapbox.com" crossorigin />
+    <link rel="dns-prefetch" href="https://events.mapbox.com" />
+    <!-- Theme / manifest / PWA bootstrap — external file so CSP needs no 'unsafe-inline'. -->
+    <script src="/init.js"></script>
     <title>咖啡口袋 · Coffee Pocket</title>
-    <script>
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        window.deferredPrompt = e;
-        window.dispatchEvent(new CustomEvent('pwa-installable'));
-      });
-    </script>
   </head>
   <body>
     <div id="root"></div>

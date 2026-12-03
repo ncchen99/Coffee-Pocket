@@ -36,10 +36,14 @@ export function PocketCafeCard({ cafe, personalNote, detailSearch = "" }: Pocket
         <img
           src={cafe.cover_url}
           alt=""
+          width={80}
+          height={80}
           loading="lazy"
+          decoding="async"
           className="h-20 w-20 shrink-0 rounded-sm object-cover bg-base-200"
           onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = "none";
+            // 保留 80×80 佔位,避免版面跳動。
+            (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
           }}
         />
       ) : (

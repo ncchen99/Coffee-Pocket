@@ -1,22 +1,12 @@
 import { supabase } from "./supabase";
-import { pinyin } from "pinyin-pro";
+import { toQueryPinyinAsync } from "./pinyinLazy";
 import { filterKeysToDbAnd, filterKeysToDbOr, dbTagLabel, dbKeysToFilter } from "@/data/tagMapping";
 
 /**
- * 將使用者輸入轉成「無聲調拼音」字串，用來和後端 `cafes.name_pinyin` 做 ILIKE
- * 比對。後端儲存格式是「空白分隔的音節 + 串接形」，所以這裡同時送兩種：
- *   "黑浮" → "hei fu" → 命中 "hei fu ka fei heifukafei"
- *   "heifu" → "heifu" → 命中同一條記錄的串接部分
- * 對純英文 / 純數字輸入，pinyin-pro 會原樣回傳。
+ * 將使用者輸入轉成「無聲調拼音」字串，用來和後端 `cafes.name_pinyin` 做 ILIKE 比對。
+ * pinyin-pro 只在查詢含中文時才動態載入，不進入首屏 bundle。
  */
-function toQueryPinyin(q: string): string | null {
-  if (!q) return null;
-  const syllables = pinyin(q, { toneType: "none", type: "array", nonZh: "consecutive" });
-  const joined = syllables.map((s) => s.trim().toLowerCase()).filter(Boolean).join(" ");
-  if (!joined) return null;
-  // 若使用者輸入已是純 ASCII（沒中文），轉換結果會等於原字，避免多送一份。
-  return joined;
-}
+const toQueryPinyin = toQueryPinyinAsync;
 import type {
   CafeCard,
   CafeDetail,
@@ -46,51 +36,6 @@ export interface ParsedPrompt {
   rationale: string;
   open_at: string | null;
   distance_km: number | null;
-}
-
-/**
- * 一次完成「店名 / 地址關鍵字命中 → 否則 LLM 情境解析」的搜尋分流。
- * 取代「先 searchCafesCount,0 才打 parse-prompt」兩個 round-trip 的流程。
- *
- * 回傳:
- *   matched_count > 0 → 走關鍵字搜尋,parsed 為 null
- *   matched_count = 0 → 走 LLM 解析,parsed 為 ParsedPrompt
- */
-export async function smartSearch(
-  query: string,
-): Promise<{ matched_count: number; parsed: ParsedPrompt | null }> {
-  const q = query.trim();
-  if (!q) return { matched_count: 0, parsed: null };
-
-  const { data, error } = await supabase.functions.invoke("smart-search", {
-    body: {
-      query: q,
-      q_pinyin: toQueryPinyin(q),
-      current_time: new Date().toISOString(),
-    },
-  });
-  if (error) throw error;
-
-  const matched_count = Number(data?.matched_count ?? 0);
-  if (matched_count > 0 || !data?.parsed) {
-    return { matched_count, parsed: null };
-  }
-
-  const p = data.parsed;
-  const dbHardTags: string[] = Array.isArray(p?.hard_tags) ? p.hard_tags : [];
-  const dbSoftTags: string[] = Array.isArray(p?.soft_tags) ? p.soft_tags : [];
-  return {
-    matched_count,
-    parsed: {
-      db_tags: dbHardTags,
-      tags: dbKeysToFilter(dbHardTags),
-      db_soft_tags: dbSoftTags,
-      soft_tags: dbKeysToFilter(dbSoftTags),
-      rationale: typeof p?.rationale === "string" ? p.rationale : "",
-      open_at: typeof p?.open_at === "string" ? p.open_at : null,
-      distance_km: typeof p?.distance_km === "number" ? p.distance_km : null,
-    },
-  };
 }
 
 export async function parsePrompt(query: string): Promise<ParsedPrompt> {
@@ -163,8 +108,10 @@ export type RecommendResult =
   | { ok: true; recommend_existed: true };
 
 export async function recommendCafe(place: PlaceSearchResult): Promise<RecommendResult> {
-  const { data: userData } = await supabase.auth.getUser();
-  const userId = userData.user?.id ?? null;
+  // getSession() 讀本地 JWT,免去 getUser() 的 /auth/v1/user 網路來回。
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id ?? null;
+  if (!userId) throw new Error("請先登入");
 
   const { error } = await supabase.from("cafe_recommendations").insert({
     google_place_id: place.place_id,
@@ -198,7 +145,8 @@ import type { RawCafe } from "./cafeFilter";
  * 200 筆 + 必要欄位約 50–80KB，gzip 後 <20KB，比每次條件變動都 RPC 划算太多。
  */
 export async function fetchAllCafesForSearch(): Promise<RawCafe[]> {
-  const { data, error } = await supabase.rpc("cafes_all_for_search");
+  // GET 而非 POST → 可被 HTTP / CDN 快取。
+  const { data, error } = await supabase.rpc("cafes_all_for_search", {}, { get: true });
   if (error) throw error;
   const rows = (data ?? []) as any[];
   return rows.map((r) => ({
@@ -257,7 +205,7 @@ interface CafeSearchRow {
   business_hours?: any;
 }
 
-function rpcArgsForSearch(params: SearchParams) {
+async function rpcArgsForSearch(params: SearchParams) {
   const orTags = filterKeysToDbOr(params.tags_or ?? []);
   const q = (params.q ?? "").trim();
   const qNonNull = q.length > 0 ? q : null;
@@ -272,12 +220,12 @@ function rpcArgsForSearch(params: SearchParams) {
     p_open_at: params.open_at ?? null,
     p_tags_or: orTags.length > 0 ? orTags : null,
     p_q: qNonNull,
-    p_q_pinyin: qNonNull ? toQueryPinyin(qNonNull) : null,
+    p_q_pinyin: qNonNull ? await toQueryPinyin(qNonNull) : null,
   };
 }
 
 export async function searchCafes(params: SearchParams): Promise<SearchResult> {
-  const { data, error } = await supabase.rpc("cafes_search", rpcArgsForSearch(params));
+  const { data, error } = await supabase.rpc("cafes_search", await rpcArgsForSearch(params));
   if (error) throw error;
   const rows = (data ?? []) as CafeSearchRow[];
   const cafes: CafeCard[] = rows.map((row) => {
@@ -316,7 +264,7 @@ export async function searchCafesCount(
     p_open_at: params.open_at ?? null,
     p_tags_or: orTags.length > 0 ? orTags : null,
     p_q: qNonNull,
-    p_q_pinyin: qNonNull ? toQueryPinyin(qNonNull) : null,
+    p_q_pinyin: qNonNull ? await toQueryPinyin(qNonNull) : null,
   });
   if (error) throw error;
   return Number(data ?? 0);
@@ -441,6 +389,35 @@ export async function fetchCafeDetail(identifier: string): Promise<CafeDetail | 
   };
 }
 
+/**
+ * 用全量 corpus 裡已有的那一列組出「先畫的」CafeDetail,當作 useCafeDetail 的
+ * placeholderData —— 點擊後 0ms 就能顯示名稱 / 封面 / 地址 / 評分 / 營業時間,
+ * 完整 RPC(相簿、標籤信心度、AI 摘要…)回來後無縫替換。
+ */
+export function cafeDetailPlaceholder(r: RawCafe): CafeDetail {
+  const status = isCafeOpenAt(r.business_hours, new Date());
+  const topKeys = r.top_tags.filter((t) => t !== "high_cp_value");
+  return {
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    address: r.address ?? "",
+    cover_url: r.cover_image_url,
+    photos: [],
+    hours: normalizeHours(r.business_hours),
+    google_rating: r.google_rating,
+    lng: r.lng,
+    lat: r.lat,
+    open_now: status.open_now,
+    closes_at: status.closes_at ?? undefined,
+    opens_at: status.opens_at ?? undefined,
+    distance_km: 0,
+    top_tags: topKeys.slice(0, 3).map(dbTagLabel),
+    tags: [],
+    business_hours: r.business_hours,
+  };
+}
+
 // ===========================================================================
 // Auth helpers
 // ===========================================================================
@@ -481,6 +458,17 @@ export async function fetchPocketItems(pocketId: string): Promise<PocketItem[]> 
     p_pocket_id: pocketId,
   });
   if (error) throw error;
+  return mapPocketCafeRows(data);
+}
+
+/** 目前登入者「所有口袋」的 items —— 1 個 RPC 取代 N 個 pocket_cafes 平行呼叫。 */
+export async function fetchAllUserPocketItems(): Promise<PocketItem[]> {
+  const { data, error } = await supabase.rpc("user_pocket_cafes");
+  if (error) throw error;
+  return mapPocketCafeRows(data);
+}
+
+function mapPocketCafeRows(data: unknown): PocketItem[] {
   const rows = (data ?? []) as Array<{
     id: string;
     pocket_id: string;
@@ -717,8 +705,8 @@ export async function deleteCafeTag(cafeId: string, tagKey: string): Promise<voi
 }
 
 export async function fetchUserVotes(cafeId: string): Promise<Record<string, 1 | -1>> {
-  const { data: userData } = await supabase.auth.getUser();
-  const userId = userData.user?.id;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id;
   if (!userId) return {};
   const { data, error } = await supabase
     .from("tag_votes")

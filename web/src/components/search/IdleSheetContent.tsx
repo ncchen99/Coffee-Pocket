@@ -1,4 +1,4 @@
-import { CafeListItem } from "@/components/search/CafeListItem";
+import { CafeList } from "@/components/search/CafeList";
 import type { CafeCard } from "@/types/cafe";
 
 interface Props {
@@ -41,11 +41,7 @@ export function IdleSheetContent({ cafes, isLoading, isError, listRef, onScroll 
           onScroll={onScroll}
           className="flex-1 divide-y divide-base-content/10 overflow-y-auto overscroll-none pb-[30vh]"
         >
-          {cafes.map((c) => (
-            <li key={c.id} data-cafe-id={c.id} data-cafe-slug={c.slug ?? undefined}>
-              <CafeListItem cafe={c} sortKey="smart" />
-            </li>
-          ))}
+          <CafeList cafes={cafes} sortKey="smart" listId="idle" />
         </ul>
       )}
     </>

@@ -172,7 +172,7 @@ Coffee-Pocket/
 │   └── public/           # 靜態資源 (favicon, manifest)
 ├── services/api/         # FastAPI 後端服務 (新增咖啡廳 pipeline)
 ├── supabase/             # Supabase config, migrations, edge functions
-│   └── functions/        # Edge Functions (smart-search, parse-prompt …)
+│   └── functions/        # Edge Functions (parse-prompt, search-places, delete-account)
 ├── src/                  # Python 資料處理 pipeline
 │   └── coffee_pocket/
 │       └── agents/       # 資料抓取、清理、LLM 萃取、語意彙整

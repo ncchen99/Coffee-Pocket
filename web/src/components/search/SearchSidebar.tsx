@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { PromptHero } from "./PromptHero";
 import { ScenarioGrid, SCENARIO_BY_KEY, type Scenario } from "./ScenarioGrid";
-import { CafeListItem } from "./CafeListItem";
+import { CafeList } from "./CafeList";
 import { Cap } from "@/components/primitives";
 import type { CafeCard } from "@/types/cafe";
 
@@ -71,6 +71,9 @@ export function SearchSidebar({
     : activeScenario
       ? `${totalCount} 間${activeScenario.title}`
       : `${totalCount} 間符合`;
+
+  // 篩選條件摘要 —— 變動時讓漸進式清單回到前 30 筆。
+  const listResetKey = `${Array.from(selected).join(",")}|${query.trim()}|${scenario ?? ""}|${sortKey}|${openAt ?? ""}|${radiusM ?? ""}`;
 
   const [isSortOpen, setIsSortOpen] = useState(false);
   const sortRef = useRef<HTMLDivElement>(null);
@@ -234,15 +237,13 @@ export function SearchSidebar({
             </p>
           ) : (
             <ul className="divide-y divide-base-content/10 border-y border-base-content/10">
-              {cafes.map((c) => (
-                <li key={c.id}>
-                  <CafeListItem
-                    cafe={c}
-                    active={c.id === activeId}
-                    sortKey={sortKey}
-                  />
-                </li>
-              ))}
+              <CafeList
+                cafes={cafes}
+                activeId={activeId}
+                sortKey={sortKey}
+                listId="desktop-sidebar"
+                resetKey={listResetKey}
+              />
             </ul>
           )}
         </section>

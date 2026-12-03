@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon, Loading03Icon, StarIcon } from "@hugeicons/core-free-icons";
@@ -7,6 +7,7 @@ import { parsePrompt } from "@/lib/api";
 import { TAG_LABEL_TO_KEY } from "@/data/filterTags";
 import { useAllCafes } from "@/hooks/useCafes";
 import { searchCafesLocal } from "@/lib/cafeFilter";
+import { usePinyinVersion } from "@/lib/pinyinLazy";
 import { useUserLocation } from "@/context/UserLocationContext";
 import { formatDistance, isCafeOpenAt } from "@/lib/format";
 import type { CafeCard } from "@/types/cafe";
@@ -121,31 +122,37 @@ export function PromptHero({
   // 用於 (1) 在輸入時顯示「找到 N 間」提示；(2) Enter 時判斷要不要打 AI。
   const allCafes = useAllCafes();
   const { location, requestLocation } = useUserLocation();
-  const liveMatchCount = (() => {
-    const q = query.trim();
+  // useDeferredValue:打字時輸入框維持 60fps,掃描在背景優先度跑。
+  const deferredQuery = useDeferredValue(query);
+  const pinyinVersion = usePinyinVersion(deferredQuery);
+  const selectedKey = Array.from(selected).join(",");
+  const liveMatchCount = useMemo(() => {
+    const q = deferredQuery.trim();
     if (!q) return 0;
     return searchCafesLocal(allCafes.data, {
       userLng: location?.lng ?? null,
       userLat: location?.lat ?? null,
       q,
     }).length;
-  })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allCafes.data, deferredQuery, location?.lng, location?.lat, pinyinVersion]);
 
   // 即時下拉結果（手機首頁用）— 用綜合排序，截前 6 筆。
-  const inlineResults: CafeCard[] = (() => {
+  const inlineResults: CafeCard[] = useMemo(() => {
     if (!showInlineResults) return [];
-    const q = query.trim();
-    const hasFilter = q.length > 0 || selected.size > 0 || !!openAt;
+    const q = deferredQuery.trim();
+    const hasFilter = q.length > 0 || selectedKey.length > 0 || !!openAt;
     if (!hasFilter) return [];
     return searchCafesLocal(allCafes.data, {
-      tags: Array.from(selected),
+      tags: selectedKey ? selectedKey.split(",") : [],
       userLng: location?.lng ?? null,
       userLat: location?.lat ?? null,
       q: q || null,
       openAt: openAt ?? null,
       sort: "smart",
     }).slice(0, 6);
-  })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showInlineResults, allCafes.data, deferredQuery, selectedKey, openAt, location?.lng, location?.lat, pinyinVersion]);
 
   // 外部（chip / 場景點擊）觸發 → 清除 hint。
   // 用 ref 跳過 mount 時的初始執行（trigger=0 不應清除）。
@@ -178,8 +185,17 @@ export function PromptHero({
 
     // 2. 本地已經有命中 → 不打 AI。輸入時 liveKeyword 已即時 filter，
     //    這裡只把 keyword 固化成 state (給 URL 分享 / 後端 RPC 模式用)。
-    if (liveMatchCount > 0) {
-      setHint(`找到 ${liveMatchCount} 間店名 / 地址含「${q}」`);
+    // deferredQuery 可能落後一格 → 送出時以當下 q 為準(只在查詢不同步時才重掃)。
+    const matchCount =
+      deferredQuery.trim() === q
+        ? liveMatchCount
+        : searchCafesLocal(allCafes.data, {
+            userLng: location?.lng ?? null,
+            userLat: location?.lat ?? null,
+            q,
+          }).length;
+    if (matchCount > 0) {
+      setHint(`找到 ${matchCount} 間店名 / 地址含「${q}」`);
       setLastSubmittedQuery(q);
       onSubmit([], [], null, radiusM != null ? radiusM / 1000 : null, q);
       return;

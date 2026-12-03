@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 
 export function useSubmitReport() {
   return useMutation({
@@ -8,9 +9,12 @@ export function useSubmitReport() {
 }
 
 export function usePockets() {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["pockets"],
+    // user-scoped key —— 切換帳號時不會拿到上一位使用者的快取。
+    queryKey: ["pockets", user?.id ?? null],
     queryFn: api.fetchPockets,
+    enabled: !!user,
   });
 }
 
@@ -22,15 +26,16 @@ export function usePocketItems(pocketId: string | null) {
   });
 }
 
+/**
+ * 所有口袋的 items —— 單一 `user_pocket_cafes` RPC(Batch A),取代 N 個平行 RPC。
+ * `pocketIds` 只用來判斷「是否有口袋」與作為快取 key 的一部分(口袋增減時重抓)。
+ */
 export function useAllPocketsItems(pocketIds: string[] | undefined, enabled: boolean = true) {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["all-pocket-items", pocketIds],
-    queryFn: async () => {
-      if (!pocketIds || pocketIds.length === 0) return [];
-      const results = await Promise.all(pocketIds.map((id) => api.fetchPocketItems(id)));
-      return results.flat();
-    },
-    enabled: enabled && !!pocketIds && pocketIds.length > 0,
+    queryKey: ["all-pocket-items", user?.id ?? null, pocketIds],
+    queryFn: api.fetchAllUserPocketItems,
+    enabled: enabled && !!user && !!pocketIds && pocketIds.length > 0,
   });
 }
 
@@ -61,6 +66,7 @@ export function useDeletePocket() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["pockets"] });
       qc.invalidateQueries({ queryKey: ["pocket-items"] });
+      qc.invalidateQueries({ queryKey: ["all-pocket-items"] });
     },
   });
 }
@@ -74,6 +80,7 @@ export function useAddToPocket() {
       qc.invalidateQueries({ queryKey: ["pockets"] });
       qc.invalidateQueries({ queryKey: ["pocket-items", vars.pocketId] });
       qc.invalidateQueries({ queryKey: ["cafe-in-pocket", vars.cafeId] });
+      qc.invalidateQueries({ queryKey: ["all-pocket-items"] });
     },
   });
 }
@@ -87,6 +94,7 @@ export function useRemoveFromPocket() {
       qc.invalidateQueries({ queryKey: ["pockets"] });
       qc.invalidateQueries({ queryKey: ["pocket-items", vars.pocketId] });
       qc.invalidateQueries({ queryKey: ["cafe-in-pocket", vars.cafeId] });
+      qc.invalidateQueries({ queryKey: ["all-pocket-items"] });
     },
   });
 }

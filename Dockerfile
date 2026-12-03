@@ -29,11 +29,27 @@ WORKDIR /app
 
 # Install deps first (cached layer) — only re-runs when lockfile changes.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-install-project
 
 # App code. src/ is needed by the worker's subprocess CLIs.
 COPY src ./src
 COPY services ./services
 
+# Install the project itself into the venv. Done at build time so the
+# container never needs `uv run` (which would try to write to .venv) at runtime.
+RUN uv sync --frozen --no-dev
+
+# The worker spawns stages with sys.executable (= /app/.venv/bin/python).
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONPATH="/app/src"
+
+# Non-root runtime. The base image ships `pwuser`. /app/data is a Fly volume
+# mounted root-owned at runtime, so the entrypoint fixes its ownership and then
+# drops to pwuser via setpriv — the server process never runs as root.
+RUN mkdir -p /app/data \
+    && chown -R pwuser:pwuser /app \
+    && chmod 0755 /app/services/api/docker-entrypoint.sh
+
 EXPOSE 8080
-CMD ["uv", "run", "--no-dev", "uvicorn", "services.api.main:app", "--host", "0.0.0.0", "--port", "8080"]
+ENTRYPOINT ["/app/services/api/docker-entrypoint.sh"]
+CMD ["/app/.venv/bin/uvicorn", "services.api.main:app", "--host", "0.0.0.0", "--port", "8080"]

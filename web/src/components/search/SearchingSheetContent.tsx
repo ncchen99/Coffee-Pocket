@@ -3,7 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight02Icon, Loading03Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { Cap } from "@/components/primitives";
 import { ScenarioGrid, type Scenario } from "@/components/search/ScenarioGrid";
-import { CafeListItem } from "@/components/search/CafeListItem";
+import { CafeList } from "@/components/search/CafeList";
 import { TAG_KEY_TO_LABEL } from "@/data/filterTags";
 import type { CafeCard } from "@/types/cafe";
 import type { LocalSortKey } from "@/lib/cafeFilter";
@@ -102,11 +102,12 @@ export function SearchingSheetContent({
               </div>
             ) : (
               <ul className="mt-2 divide-y divide-base-content/10 w-full">
-                {cafes.map((c) => (
-                  <li key={c.id}>
-                    <CafeListItem cafe={c} sortKey={sortKey} onClick={onClickCafe} />
-                  </li>
-                ))}
+                <CafeList
+                  cafes={cafes}
+                  sortKey={sortKey}
+                  onClickCafe={onClickCafe}
+                  resetKey={`${trimmedQuery}|${sortKey}`}
+                />
               </ul>
             )}
           </section>

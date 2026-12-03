@@ -4,16 +4,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Coffee02Icon } from "@hugeicons/core-free-icons";
 import { useUserLocation } from "@/context/UserLocationContext";
 
-const ONBOARDED_KEY = "cp.onboarded";
+import { isOnboarded, markOnboarded } from "@/lib/onboarding";
+
 const PERMISSION_KEY = "cp.location_permission";
 
-export function isOnboarded(): boolean {
-  return localStorage.getItem(ONBOARDED_KEY) === "1";
-}
-
-function markOnboarded() {
-  localStorage.setItem(ONBOARDED_KEY, "1");
-}
+export { isOnboarded };
 
 interface Step {
   title: string;

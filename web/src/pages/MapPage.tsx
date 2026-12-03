@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate, useSearchParams, useMatch, useLocation } from "react-router-dom";
 import { Drawer } from "vaul";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -9,7 +9,7 @@ import {
   Cancel01Icon,
 } from "@hugeicons/core-free-icons";
 import { useIsDesktop } from "@/components/layout/Responsive";
-import { CafeListItem } from "@/components/search/CafeListItem";
+import { CafeList } from "@/components/search/CafeList";
 import { CafeMap } from "@/components/search/CafeMap";
 import { SCENARIO_BY_KEY, type Scenario } from "@/components/search/ScenarioGrid";
 import { MobileChoiceSheet } from "@/components/primitives";
@@ -21,7 +21,6 @@ import { IdleSheetContent } from "@/components/search/IdleSheetContent";
 import { SearchingSheetContent } from "@/components/search/SearchingSheetContent";
 import { PocketSheetContent } from "@/components/cafe/PocketSheetContent";
 import { ProfileSheetContent } from "@/components/cafe/ProfileSheetContent";
-import { MobileFilterPanel } from "@/components/search/MobileFilterPanel";
 import { useSearchSelection } from "@/hooks/useSearchSelection";
 import { useAllCafes, useCafeDetail } from "@/hooks/useCafes";
 import { useCafeActions } from "@/hooks/useCafeActions";
@@ -31,6 +30,12 @@ import { TAG_LABEL_TO_KEY } from "@/data/filterTags";
 import { usePocketItems, usePockets, useAllPocketsItems } from "@/hooks/usePockets";
 import { useUserLocation } from "@/context/UserLocationContext";
 import { haversineKm } from "@/lib/format";
+import { usePinyinVersion } from "@/lib/pinyinLazy";
+
+// 全螢幕進階篩選只在 /filter 才需要 → 延遲載入。
+const MobileFilterPanel = lazy(() =>
+  import("@/components/search/MobileFilterPanel").then((m) => ({ default: m.MobileFilterPanel })),
+);
 
 type MobileTab = "home" | "pocket" | "profile";
 
@@ -407,7 +412,10 @@ export default function MapPage() {
   const [sortKey, setSortKey] = useState<LocalSortKey>("smart");
   const [isSortOpen, setIsSortOpen] = useState(false);
 
-  // home tab 的搜尋結果
+  // home tab 的搜尋結果 —— 用 deferred query,打字時輸入框不會被 200 筆掃描卡住。
+  const deferredQuery = useDeferredValue(query);
+  const liveQ = keyword || deferredQuery.trim() || null;
+  const pinyinVersion = usePinyinVersion(liveQ);
   const searchResult = useMemo(() => {
     const tagsWithoutNow = tagsArr.filter((t) => t !== "now");
     const effectiveOpenAt = selected.has("now") ? new Date().toISOString() : openAt;
@@ -419,7 +427,7 @@ export default function MapPage() {
       userLat: userLocation?.lat ?? null,
       radiusM,
       openAt: effectiveOpenAt,
-      q: keyword || query.trim() || null,
+      q: liveQ,
       sort: sortKey,
     });
 
@@ -433,9 +441,9 @@ export default function MapPage() {
     userLocation?.lat,
     radiusM,
     openAt,
-    keyword,
-    query,
+    liveQ,
     sortKey,
+    pinyinVersion,
   ]);
 
   // Idle 推薦
@@ -588,8 +596,10 @@ export default function MapPage() {
     ? (detailCafeFromAll?.id ?? detailSlug)
     : activeMarkerId;
 
+  const mapCafesRef = useRef(mapCafes);
+  mapCafesRef.current = mapCafes;
   const handleMarkerClick = (id: string) => {
-    const c = mapCafes.find((x) => x.id === id);
+    const c = mapCafesRef.current.find((x) => x.id === id);
     if (!c) return;
     if (isDetailMode) {
       navigate(`/cafe/${c.slug ?? c.id}${detailSourceSearch}`, { replace: true });
@@ -873,11 +883,13 @@ export default function MapPage() {
               onScroll={handleSearchListScroll}
               className="flex-1 divide-y divide-base-content/10 overflow-y-auto overscroll-none pb-[30vh]"
             >
-              {searchResult.cafes.map((c) => (
-                <li key={c.id} data-cafe-id={c.id} data-cafe-slug={c.slug ?? undefined}>
-                  <CafeListItem cafe={c} active={c.id === activeMarkerId} sortKey={sortKey} />
-                </li>
-              ))}
+              <CafeList
+                cafes={searchResult.cafes}
+                activeId={activeMarkerId}
+                sortKey={sortKey}
+                listId="mobile-results"
+                resetKey={`${tagsKey}|${orKey}|${liveQ ?? ""}|${sortKey}|${openAt ?? ""}|${radiusM ?? ""}`}
+              />
             </ul>
           )}
         </>
@@ -1048,6 +1060,7 @@ export default function MapPage() {
 
         {/* Mobile 進階篩選全屏獨立頁面 */}
         {isFilterPage && (
+          <Suspense fallback={<div className="absolute inset-0 z-40 bg-base-100" />}>
           <MobileFilterPanel
             selected={selected}
             onToggle={toggle}
@@ -1069,6 +1082,7 @@ export default function MapPage() {
             radiusM={radiusM}
             onRadiusMChange={setRadiusM}
           />
+          </Suspense>
         )}
       </div>
 

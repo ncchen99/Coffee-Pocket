@@ -1,17 +1,31 @@
 // parse-prompt — turn a natural-language user query into a structured tag set.
 //
-// Input:  { query: string }
-// Output: { tags: string[], rationale: string }
+// Input:  { query: string } (or { prompt: string }), optional { current_time: ISO-8601 }
+// Output: { hard_tags: string[], soft_tags: string[], rationale: string,
+//           open_at: string | null, distance_km: number | null }
 //
-// `tags` are DB tag_keys defined in `specs/semantic_layer.yaml`. The frontend
+// Tags are DB tag_keys defined in `specs/semantic_layer.yaml`. The frontend
 // maps them back to its short keys via `data/tagMapping.ts` (DB_TO_FILTER).
+//
+// Protection:
+//   - rate limit via public.check_rate_limit: 40 / 10 min per logged-in user,
+//     20 / 10 min per client IP for anonymous callers (429 otherwise)
+//   - query length 1..200; current_time strictly validated (ISO-8601, ≤40 chars)
+//     and replaced by server time otherwise — it is interpolated into the
+//     system prompt, so nothing free-form ever reaches it
+//   - LLM output validated: tags whitelisted, open_at must parse as a date,
+//     distance_km clamped to [0.1, 100]
+//   - max_tokens 250, 8s upstream timeout, upstream errors never echoed
+//   - warm-isolate LRU cache (200 entries, 10 min) keyed by prompt + hour bucket
 //
 // Secrets required (set via `supabase secrets set --env-file .env`):
 //   - OPENAI_API_KEY
 //   - OPENAI_MODEL (optional, defaults to gpt-4o-mini)
+//   - SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (runtime-injected)
 
-import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { corsHeaders } from "../_shared/cors.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { jsonResponse, preflightResponse } from "../_shared/cors.ts";
+import { TtlLru } from "../_shared/lru.ts";
 
 // Whitelist — must stay in sync with semantic_layer.yaml + DB_TAG_LABEL (v2.0).
 const ALLOWED_TAGS = [
@@ -130,27 +144,146 @@ const SYSTEM_PROMPT = `你是 Coffee Pocket(臺南咖啡廳搜尋 App)的標籤�
 
 目前參考時間 (current_time): {{CURRENT_TIME}}`;
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+const MAX_QUERY_LEN = 200;
+const MAX_CURRENT_TIME_LEN = 40;
+const ISO_8601_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+const UPSTREAM_TIMEOUT_MS = 8000;
+const RATE_WINDOW_SECONDS = 600;
+const USER_RATE_LIMIT = 40;
+const ANON_RATE_LIMIT = 20;
 
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+// Hoisted: one client per isolate, reused across requests.
+const serviceClient = createClient(SUPABASE_URL, SERVICE_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+interface ParsedResult {
+  hard_tags: string[];
+  soft_tags: string[];
+  rationale: string;
+  open_at: string | null;
+  distance_km: number | null;
+}
+
+// Cached alongside the current_time the LLM saw, so a "現在營業中" answer
+// (open_at === current_time) can be re-anchored to the new request's time.
+const promptCache = new TtlLru<{ result: ParsedResult; sourceTime: string }>(
+  200,
+  10 * 60 * 1000,
+);
+
+function bearerToken(req: Request): string | null {
+  const h = req.headers.get("Authorization") ?? "";
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1].trim() : null;
+}
+
+/** Decode (NOT verify) a JWT payload — only used to skip a pointless
+ *  auth.getUser round-trip for the anon key. Real verification happens in
+ *  getUser for anything claiming to be a user. */
+function peekJwtRole(token: string): string | null {
   try {
-    const body = await req.json().catch(() => ({}));
-    const query = typeof body?.query === "string" ? body.query.trim() : "";
-    if (!query) return json({ tags: [], rationale: "empty query", open_at: null });
-    if (query.length > 400) {
-      return json({ error: "query too long" }, 400);
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.role === "string" ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveUserId(req: Request): Promise<string | null> {
+  const token = bearerToken(req);
+  if (!token || peekJwtRole(token) !== "authenticated") return null;
+  const { data, error } = await serviceClient.auth.getUser(token);
+  if (error || !data?.user) return null;
+  return data.user.id;
+}
+
+function clientIp(req: Request): string {
+  const cf = req.headers.get("cf-connecting-ip")?.trim();
+  if (cf) return cf.slice(0, 64);
+  const xff = req.headers.get("x-forwarded-for");
+  const first = xff?.split(",")[0]?.trim();
+  return (first || "unknown").slice(0, 64);
+}
+
+function validCurrentTime(raw: unknown): string {
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    if (s.length <= MAX_CURRENT_TIME_LEN && ISO_8601_RE.test(s) && !Number.isNaN(Date.parse(s))) {
+      return s;
     }
+  }
+  return new Date().toISOString();
+}
 
-    const current_time = typeof body?.current_time === "string" ? body.current_time.trim() : "";
+function validOpenAt(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s || s.length > MAX_CURRENT_TIME_LEN) return null;
+  return Number.isNaN(Date.parse(s)) ? null : s;
+}
 
-    const apiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!apiKey) return json({ error: "missing OPENAI_API_KEY" }, 500);
-    const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+function validDistance(raw: unknown): number | null {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+  if (!Number.isFinite(n)) return null;
+  return Math.min(100, Math.max(0.1, n));
+}
 
-    const systemPromptContent = SYSTEM_PROMPT.replace("{{CURRENT_TIME}}", current_time || new Date().toISOString());
+function hourBucket(isoTime: string): number {
+  return Math.floor(Date.parse(isoTime) / 3_600_000);
+}
 
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+function normalizePrompt(q: string): string {
+  return q.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+const filterAllowed = (arr: unknown): string[] =>
+  Array.from(
+    new Set(
+      (Array.isArray(arr) ? arr : []).filter(
+        (t: unknown): t is string =>
+          typeof t === "string" && (ALLOWED_TAGS as readonly string[]).includes(t),
+      ),
+    ),
+  );
+
+async function enforceRateLimit(req: Request): Promise<boolean> {
+  const userId = await resolveUserId(req);
+  const key = userId ? `parse_prompt:user:${userId}` : `parse_prompt:ip:${clientIp(req)}`;
+  const limit = userId ? USER_RATE_LIMIT : ANON_RATE_LIMIT;
+  const { data, error } = await serviceClient.rpc("check_rate_limit", {
+    p_key: key,
+    p_limit: limit,
+    p_window_seconds: RATE_WINDOW_SECONDS,
+  });
+  if (error) {
+    // Fail open: search is a core feature and each call is cheap; log loudly.
+    console.error("parse-prompt: check_rate_limit failed", error);
+    return true;
+  }
+  return data === true;
+}
+
+async function callLlm(query: string, currentTime: string): Promise<ParsedResult | null> {
+  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) {
+    console.error("parse-prompt: missing OPENAI_API_KEY");
+    return null;
+  }
+  const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+  const systemPromptContent = SYSTEM_PROMPT.replace("{{CURRENT_TIME}}", currentTime);
+
+  let resp: Response;
+  try {
+    resp = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -159,60 +292,104 @@ serve(async (req) => {
       body: JSON.stringify({
         model,
         temperature: 0,
+        max_tokens: 250,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPromptContent },
           { role: "user", content: query },
         ],
       }),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
-
-    if (!resp.ok) {
-      const txt = await resp.text();
-      return json({ error: "llm_failed", detail: txt.slice(0, 500) }, 502);
-    }
-
-    const data = await resp.json();
-    const content: string = data?.choices?.[0]?.message?.content ?? "{}";
-
-    let parsed: any;
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      // Some models still wrap with markdown — strip and retry
-      const m = content.match(/\{[\s\S]*\}/);
-      parsed = m ? JSON.parse(m[0]) : {};
-    }
-
-    const filterAllowed = (arr: unknown): string[] =>
-      Array.from(
-        new Set(
-          (Array.isArray(arr) ? arr : []).filter(
-            (t: unknown): t is string =>
-              typeof t === "string" && (ALLOWED_TAGS as readonly string[]).includes(t),
-          ),
-        ),
-      );
-
-    // Support both legacy `tags` field and new `hard_tags`/`soft_tags` split.
-    const hard_tags = filterAllowed(parsed?.hard_tags ?? parsed?.tags);
-    const soft_tags = filterAllowed(parsed?.soft_tags);
-    const rationale =
-      typeof parsed?.rationale === "string" ? parsed.rationale.slice(0, 200) : "";
-    const open_at =
-      typeof parsed?.open_at === "string" ? parsed.open_at.trim() : null;
-    const distance_km =
-      typeof parsed?.distance_km === "number" ? parsed.distance_km : null;
-
-    return json({ hard_tags, soft_tags, rationale, open_at, distance_km });
   } catch (e) {
-    return json({ error: String((e as Error)?.message ?? e) }, 500);
+    console.warn("parse-prompt: LLM fetch failed", (e as Error)?.name ?? e);
+    return null;
+  }
+
+  if (!resp.ok) {
+    const txt = await resp.text().catch(() => "");
+    console.warn("parse-prompt: LLM error", resp.status, txt.slice(0, 300));
+    return null;
+  }
+
+  let content = "{}";
+  try {
+    const data = await resp.json();
+    content = data?.choices?.[0]?.message?.content ?? "{}";
+  } catch {
+    console.warn("parse-prompt: LLM returned invalid JSON envelope");
+    return null;
+  }
+
+  let parsed: any = {};
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    // Some models still wrap with markdown — strip and retry
+    const m = content.match(/\{[\s\S]*\}/);
+    try {
+      parsed = m ? JSON.parse(m[0]) : {};
+    } catch {
+      parsed = {};
+    }
+  }
+
+  return {
+    // Support both legacy `tags` field and new `hard_tags`/`soft_tags` split.
+    hard_tags: filterAllowed(parsed?.hard_tags ?? parsed?.tags),
+    soft_tags: filterAllowed(parsed?.soft_tags),
+    rationale: typeof parsed?.rationale === "string" ? parsed.rationale.slice(0, 200) : "",
+    open_at: validOpenAt(parsed?.open_at),
+    distance_km: parsed?.distance_km == null ? null : validDistance(parsed.distance_km),
+  };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return preflightResponse(req);
+  if (req.method !== "POST") return jsonResponse(req, { error: "method_not_allowed" }, 405);
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const rawQuery = typeof body?.prompt === "string"
+      ? body.prompt
+      : typeof body?.query === "string" ? body.query : "";
+    const query = rawQuery.trim();
+
+    // Empty query: same no-op response shape as before (no LLM, no quota).
+    if (!query) {
+      return jsonResponse(req, {
+        hard_tags: [], soft_tags: [], rationale: "empty query", open_at: null, distance_km: null,
+      });
+    }
+    if (query.length > MAX_QUERY_LEN) {
+      return jsonResponse(req, { error: "query_too_long" }, 400);
+    }
+
+    const currentTime = validCurrentTime(body?.current_time);
+
+    if (!(await enforceRateLimit(req))) {
+      return jsonResponse(req, { error: "rate_limited" }, 429, {
+        "Retry-After": String(RATE_WINDOW_SECONDS),
+      });
+    }
+
+    const cacheKey = `${hourBucket(currentTime)}|${normalizePrompt(query)}`;
+    const cached = promptCache.get(cacheKey);
+    if (cached) {
+      const r = cached.result;
+      return jsonResponse(req, {
+        ...r,
+        open_at: r.open_at !== null && r.open_at === cached.sourceTime ? currentTime : r.open_at,
+      });
+    }
+
+    const result = await callLlm(query, currentTime);
+    if (!result) return jsonResponse(req, { error: "llm_failed" }, 502);
+
+    promptCache.set(cacheKey, { result, sourceTime: currentTime });
+    return jsonResponse(req, result);
+  } catch (e) {
+    console.error("parse-prompt: unexpected error", e);
+    return jsonResponse(req, { error: "parse_failed" }, 500);
   }
 });
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}

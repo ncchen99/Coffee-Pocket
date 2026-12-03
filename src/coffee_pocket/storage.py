@@ -16,6 +16,7 @@ import io
 import logging
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlsplit
 
 import boto3
 import httpx
@@ -27,6 +28,37 @@ logger = logging.getLogger(__name__)
 
 WEBP_QUALITY = 82
 MAX_DIM = 1600  # cap longest edge so we don't pay R2 bandwidth on 4K photos
+MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024  # hard cap on a single image download
+_ALLOWED_SCHEMES = frozenset({"http", "https"})
+
+# Decompression-bomb guard: Pillow raises DecompressionBombError above 2x this.
+# 40 MP comfortably covers any real phone/DSLR photo.
+Image.MAX_IMAGE_PIXELS = 40_000_000
+
+_FETCH_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36"
+    ),
+    "Accept": "image/webp,image/*,*/*;q=0.8",
+    "Referer": "https://www.google.com/maps/",
+}
+
+
+class ImageFetchError(RuntimeError):
+    pass
+
+
+@lru_cache(maxsize=1)
+def _http() -> httpx.Client:
+    """Module-level pooled client (keep-alive across the many photo downloads
+    a single scraper run performs). httpx.Client is thread-safe."""
+    return httpx.Client(
+        timeout=httpx.Timeout(30.0, connect=10.0),
+        follow_redirects=True,
+        max_redirects=5,
+        headers=_FETCH_HEADERS,
+    )
 
 
 @lru_cache(maxsize=1)
@@ -45,23 +77,36 @@ def _s3() -> Any:
     )
 
 
+def _check_scheme(url: str) -> None:
+    if urlsplit(url).scheme.lower() not in _ALLOWED_SCHEMES:
+        raise ImageFetchError("unsupported URL scheme")
+
+
 def _fetch_image(url: str) -> bytes:
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36"
-        ),
-        "Accept": "image/webp,image/*,*/*;q=0.8",
-        "Referer": "https://www.google.com/maps/",
-    }
-    with httpx.Client(timeout=30.0, follow_redirects=True) as client:
-        r = client.get(url, headers=headers)
+    """Stream-download an image, refusing non-http(s) URLs and anything > 15 MB."""
+    _check_scheme(url)
+    with _http().stream("GET", url) as r:
         r.raise_for_status()
-        return r.content
+        # Redirects are followed automatically; re-check where we ended up.
+        _check_scheme(str(r.url))
+
+        declared = r.headers.get("Content-Length")
+        if declared and declared.isdigit() and int(declared) > MAX_DOWNLOAD_BYTES:
+            raise ImageFetchError(f"image too large ({declared} bytes)")
+
+        buf = bytearray()
+        for chunk in r.iter_bytes(chunk_size=64 * 1024):
+            buf.extend(chunk)
+            if len(buf) > MAX_DOWNLOAD_BYTES:
+                raise ImageFetchError("image exceeds download size cap")
+        return bytes(buf)
 
 
 def _to_webp(raw: bytes) -> bytes:
     img = Image.open(io.BytesIO(raw))
+    # Pixel-count check happens on open (MAX_IMAGE_PIXELS); draft() lets JPEG
+    # decode at reduced scale before we touch the full bitmap.
+    img.draft("RGB", (MAX_DIM, MAX_DIM))
     img = img.convert("RGB")
     if max(img.size) > MAX_DIM:
         img.thumbnail((MAX_DIM, MAX_DIM), Image.LANCZOS)
