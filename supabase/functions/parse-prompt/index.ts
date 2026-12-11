@@ -15,7 +15,7 @@
 //     system prompt, so nothing free-form ever reaches it
 //   - LLM output validated: tags whitelisted, open_at must parse as a date,
 //     distance_km clamped to [0.1, 100]
-//   - max_tokens 250, 8s upstream timeout, upstream errors never echoed
+//   - max_completion_tokens 250, 8s upstream timeout, upstream errors never echoed
 //   - warm-isolate LRU cache (200 entries, 10 min) keyed by prompt + hour bucket
 //
 // Secrets required (set via `supabase secrets set --env-file .env`):
@@ -292,7 +292,8 @@ async function callLlm(query: string, currentTime: string): Promise<ParsedResult
       body: JSON.stringify({
         model,
         temperature: 0,
-        max_tokens: 250,
+        // GPT-5.x models reject `max_tokens`; `max_completion_tokens` also works on 4o.
+        max_completion_tokens: 250,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPromptContent },
