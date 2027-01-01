@@ -252,6 +252,23 @@ export function isCafeOpenAt(businessHours: any, date: Date = new Date()): CafeO
   return { open_now: false, closes_at: null, opens_at: nextOpenText };
 }
 
+/**
+ * 不能用營業時間判斷「營業中 / 已休息」的情況:已歇業、暫停營業、沒有營業時間資料。
+ * 其他情況回傳 null,由呼叫端照時段顯示。
+ */
+export function cafeStatusOverride(cafe: {
+  business_status?: string | null;
+  business_hours?: any;
+}): { text: string; tone: "error" | "warning" | "muted" } | null {
+  if (cafe.business_status === "permanently_closed") return { text: "已歇業", tone: "error" };
+  if (cafe.business_status === "temporarily_closed") return { text: "暫停營業", tone: "warning" };
+  const hours = cafe.business_hours;
+  if (!hours || typeof hours !== "object" || Object.keys(hours).length === 0) {
+    return { text: "營業時間未提供", tone: "muted" };
+  }
+  return null;
+}
+
 /** 在 business_hours 物件中尋找指定星期的時段 — 容忍 monday/mon/MON/週一 等多種 key 形式。 */
 function lookupDaySlots(businessHours: Record<string, any>, weekday: string): any {
   const w = weekday.toLowerCase();

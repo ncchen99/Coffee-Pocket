@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Placeholder, StarRating, TagBadge } from "@/components/primitives";
 import type { CafeCard } from "@/types/cafe";
-import { isCafeOpenAt } from "@/lib/format";
+import { cafeStatusOverride, isCafeOpenAt } from "@/lib/format";
 import { formatPriceLevel } from "@/lib/format";
 import clsx from "@/lib/clsx";
 
@@ -23,6 +23,8 @@ export function PocketCafeCard({ cafe, personalNote, detailSearch = "" }: Pocket
   const open_now = liveStatus.open_now;
   const closes_at = liveStatus.closes_at;
   const opens_at = liveStatus.opens_at;
+
+  const override = cafeStatusOverride(cafe);
 
   const priceLabel = formatPriceLevel(cafe.price_level ?? null);
 
@@ -58,14 +60,22 @@ export function PocketCafeCard({ cafe, personalNote, detailSearch = "" }: Pocket
           <span
             className={clsx(
               "shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full border",
-              open_now
+              override
+                ? override.tone === "error"
+                  ? "text-error border-error/40 bg-error/10"
+                  : override.tone === "warning"
+                    ? "text-warning border-warning/40 bg-warning/10"
+                    : "text-base-content/55 border-base-content/20"
+                : open_now
                 ? "text-success border-success/40 bg-success/10"
                 : opens_at
                   ? "text-warning border-warning/40 bg-warning/10"
                   : "text-error border-error/40 bg-error/10",
             )}
           >
-            {open_now
+            {override
+              ? override.text
+              : open_now
               ? closes_at
                 ? `營業中 · ${closes_at} 打烊`
                 : "營業中"

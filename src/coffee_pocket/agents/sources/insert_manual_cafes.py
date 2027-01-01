@@ -21,7 +21,7 @@ import time
 from typing import Any
 
 from ...db import get_client
-from ..shared.places_lookup import find_place
+from ..shared.places_lookup import address_conflict_m, find_place
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +49,9 @@ CAFES: list[tuple[str, str]] = [
 def _resolve(name: str, address: str) -> dict[str, Any] | None:
     place = find_place(name, address)
     if not place:
+        return None
+    if (off := address_conflict_m(place, address)) is not None:
+        print(f"      ⚠ {name!r}: best match is {off:.0f} m from {address} — other branch?")
         return None
     loc = place.get("location") or {}
     lat, lon = loc.get("latitude"), loc.get("longitude")

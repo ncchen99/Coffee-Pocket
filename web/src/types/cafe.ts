@@ -49,6 +49,8 @@ export interface CafeCard {
   /** 原始營業時間 JSON,讓列表能在 render 時即時計算營業狀態,
    *  避免 React Query 快取使顯示落後實際時間 (e.g. 剛過打烊還顯示營業中)。 */
   business_hours?: any;
+  /** 搜尋列表只回傳營業中的店；口袋與詳細頁可能拿到已歇業 / 暫停營業的店。 */
+  business_status?: string | null;
   /** 以下三個欄位只在口袋名單情境下填入，其他列表為 undefined */
   address?: string | null;
   google_review_count?: number | null;
@@ -83,7 +85,6 @@ export interface CafeDetail extends CafeCard {
   tags_detail?: TagDetail[];
   ai_summary?: string;
   photos: string[];
-  business_status?: string | null;
   google_review_count?: number | null;
   price_level?: string | null;
 }

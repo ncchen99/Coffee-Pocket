@@ -377,6 +377,7 @@ export async function fetchCafeDetail(identifier: string): Promise<CafeDetail | 
     google_review_count: d.google_review_count ?? null,
     price_level: d.price_level ?? null,
     business_status: d.business_status ?? null,
+    business_hours: d.business_hours ?? null,
     lng: d.lng,
     lat: d.lat,
     open_now: twStatus.open_now,
@@ -458,14 +459,29 @@ export async function fetchPocketItems(pocketId: string): Promise<PocketItem[]> 
     p_pocket_id: pocketId,
   });
   if (error) throw error;
-  return mapPocketCafeRows(data);
+  return withBusinessStatus(mapPocketCafeRows(data));
 }
 
 /** 目前登入者「所有口袋」的 items —— 1 個 RPC 取代 N 個 pocket_cafes 平行呼叫。 */
 export async function fetchAllUserPocketItems(): Promise<PocketItem[]> {
   const { data, error } = await supabase.rpc("user_pocket_cafes");
   if (error) throw error;
-  return mapPocketCafeRows(data);
+  return withBusinessStatus(mapPocketCafeRows(data));
+}
+
+/**
+ * 口袋 RPC 沒有回傳 business_status,另外查一次,讓收藏的店歇業後仍留在口袋並標示出來。
+ * 查詢失敗時照常顯示口袋,只是少了歇業標示。
+ */
+async function withBusinessStatus(items: PocketItem[]): Promise<PocketItem[]> {
+  const ids = [...new Set(items.map((i) => i.cafe_id))];
+  if (ids.length === 0) return items;
+  const { data, error } = await supabase.from("cafes").select("id,business_status").in("id", ids);
+  if (error) return items;
+  const byId = new Map((data ?? []).map((r) => [r.id as string, r.business_status as string | null]));
+  return items.map((i) =>
+    i.cafe ? { ...i, cafe: { ...i.cafe, business_status: byId.get(i.cafe_id) ?? null } } : i,
+  );
 }
 
 function mapPocketCafeRows(data: unknown): PocketItem[] {

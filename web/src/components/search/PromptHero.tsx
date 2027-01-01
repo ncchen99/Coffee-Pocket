@@ -9,7 +9,7 @@ import { useAllCafes } from "@/hooks/useCafes";
 import { searchCafesLocal } from "@/lib/cafeFilter";
 import { usePinyinVersion } from "@/lib/pinyinLazy";
 import { useUserLocation } from "@/context/UserLocationContext";
-import { formatDistance, isCafeOpenAt } from "@/lib/format";
+import { formatDistance, cafeStatusOverride, isCafeOpenAt } from "@/lib/format";
 import type { CafeCard } from "@/types/cafe";
 
 /** 完全等於某個標籤 label（去除多餘空白）→ 直接套用該標籤。 */
@@ -354,12 +354,17 @@ export function PromptHero({
             const status = c.business_hours
               ? isCafeOpenAt(c.business_hours, new Date())
               : { open_now: c.open_now, opens_at: c.opens_at ?? null, closes_at: c.closes_at ?? null };
-            const statusColor = status.open_now
+            const override = cafeStatusOverride(c);
+            const statusColor = override
+              ? "text-base-content/55"
+              : status.open_now
               ? "text-success"
               : status.opens_at
                 ? "text-warning"
                 : "text-error";
-            const statusText = status.open_now
+            const statusText = override
+              ? override.text
+              : status.open_now
               ? status.closes_at
                 ? `營業至 ${status.closes_at}`
                 : "營業中"

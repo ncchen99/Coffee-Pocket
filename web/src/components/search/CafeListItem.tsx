@@ -2,7 +2,7 @@ import { memo, useRef } from "react";
 import { Placeholder, TagBadge } from "@/components/primitives";
 import type { CafeCard } from "@/types/cafe";
 import clsx from "@/lib/clsx";
-import { formatDistance } from "@/lib/format";
+import { cafeStatusOverride, formatDistance } from "@/lib/format";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { StarIcon } from "@hugeicons/core-free-icons";
 
@@ -83,6 +83,7 @@ export const CafeListItem = memo(function CafeListItem({
     onNavigate(href);
   };
 
+  const noHours = !openNow && !opensAt && cafeStatusOverride(cafe);
   const dims = DIMS[size];
   const px = PX[size];
 
@@ -154,7 +155,13 @@ export const CafeListItem = memo(function CafeListItem({
         <div
           className={clsx(
             "mt-1 text-[11px] font-medium",
-            openNow ? "text-success" : opensAt ? "text-warning" : "text-error",
+            openNow
+              ? "text-success"
+              : opensAt
+                ? "text-warning"
+                : noHours
+                  ? "text-base-content/55"
+                  : "text-error",
           )}
         >
           {openNow
@@ -163,7 +170,9 @@ export const CafeListItem = memo(function CafeListItem({
               : "營業中"
             : opensAt
               ? `尚未營業 · ${opensAt} 開門`
-              : "已休息"}
+              : noHours
+                ? noHours.text
+                : "已休息"}
         </div>
       </div>
     </a>
