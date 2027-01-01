@@ -1,0 +1,44 @@
+# 定期唯讀查詢 Supabase，避免免費專案因一週低活動被自動暫停。
+#
+# 官方說法是每天要有「幾個」使用者查詢，只打一次不保險，所以每 6 小時查 3 張公開表：
+# https://supabase.com/docs/guides/platform/free-project-pausing
+#
+# 限制：public repo 連續 60 天沒有活動時，GitHub 會停用排程。
+# 停用後到 Actions 頁重新啟用，或執行 `gh workflow enable supabase-keepalive.yml`。
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Query public tables
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          # 與 VITE_SUPABASE_ANON_KEY 同值；放 secret 才會在 log 中遮蔽。
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          : "${SUPABASE_URL:?未設定}" "${SUPABASE_ANON_KEY:?未設定}"
+          body="$(mktemp)"
+          for query in 'cafes?select=id' 'cafe_tags?select=cafe_id' 'tag_evidence?select=id'; do
+            curl --fail --silent --show-error --output "$body" \
+              --connect-timeout 10 --max-time 30 \
+              --retry 4 --retry-delay 15 --retry-all-errors \
+              --header "apikey: $SUPABASE_ANON_KEY" \
+              "$SUPABASE_URL/rest/v1/$query&limit=1"
+            # 必須真的讀到一筆資料，空陣列或非 JSON 都算失敗。
+            jq --exit-status 'type == "array" and length == 1' "$body" > /dev/null
+            echo "OK: ${query%%\?*}"
+          done
