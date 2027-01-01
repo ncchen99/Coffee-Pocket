@@ -71,6 +71,33 @@ Coffee Pocket 目前的重點是整理臺南咖啡廳資料，先把不同來源
 
    第一行只預覽，第二行才刪除。
 
+### 2.5 定期更新（歇業、搬遷、座標、新店）
+
+先下載臺南市門牌坐標資料，放到 `data/doorplate/tainan.csv`（已加入 `.gitignore`）。下載頁：<https://data.gov.tw/dataset/120044>，每年更新一次。匯入和更新腳本都用它核對「地址」和「座標」是否指向同一個地方。
+
+```bash
+# 1. 完整備份到 repo 以外（~/Coffee-Pocket-backups/<時間>/）
+uv run python -m coffee_pocket.agents.maintenance.backup_db
+
+# 2. 只列差異，不寫入
+uv run python -m coffee_pocket.agents.prepare.refresh_cafes --batch data/refresh/2027-01.json
+
+# 3. 抽查沒問題再寫入；可以重跑，第二次應該是 0 筆
+uv run python -m coffee_pocket.agents.prepare.refresh_cafes --batch data/refresh/2027-01.json --apply
+
+# 還原 cafes（先預覽，加 --apply 才寫入；備份後新增的店會隱藏，不會刪除）
+uv run python -m coffee_pocket.agents.maintenance.backup_db --restore-cafes <備份資料夾>
+```
+
+- 批次檔放人工核對過的搬遷和新店，每筆都要有公開來源 `source_url`。
+- 超過 20% 的店會被標為歇業，或有座標落在臺南市外時，腳本會拒絕寫入。
+- 歇業只改 `business_status`，不刪資料列，收藏和投票都會留著。列表、地圖、搜尋只顯示營業中的店。
+- 查不到、或 place id 指到別的地址時，只列在 `review:*`，不會改資料。
+- 每家店會呼叫一次 Places Details。Google 的回應只在記憶體裡用來核對 place id 和營業狀態，地址與座標不會寫進資料庫。
+- `cafenomad` 只新增沒看過的店，不會蓋掉既有的名稱、地址和座標。
+
+資料來源標示：門牌坐標為臺南市政府民政局提供，依政府資料開放授權條款第 1 版使用；部分新店資料來自 © OpenStreetMap contributors（ODbL）與 Cafe Nomad。
+
 ### 3. 生成拼音與 slug
 
 咖啡廳名稱與資訊都確定後，為新店家產生 `name_pinyin` 與 `slug`，方便前端搜尋與路由使用：
@@ -237,12 +264,15 @@ agents/
 | 1. 取得資料與匯入 | `src/coffee_pocket/agents/sources/tainan_list.py` | 匯入 Google Maps 臺南清單 | 使用中 |
 | 1. 取得資料與匯入 | `src/coffee_pocket/agents/sources/insert_manual_cafes.py` | 匯入手動整理的 IG / 人工清單 | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/recheck_place_ids.py` | 用 Places API 更新名稱、Place ID，並標記可疑重複 | 使用中 |
+| 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/refresh_cafes.py` | 更新歇業狀態、搬遷、座標，並加入新店 | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/dedupe_cafes.py` | 互動式檢查重複店家，標記 `duplicate_of` | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/cleanup_cafes.py` | 刪除 `not_found` 與 `duplicate_of` 資料 | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/generate_pinyin.py` | 為新店家產生 `name_pinyin` 與 `slug` | 使用中 |
 | 3. 資訊補充 | `src/coffee_pocket/agents/enrich/google_scraper.py` | 補齊評論與店家資訊 | 使用中 |
 | 3. 資訊補充 | `src/coffee_pocket/agents/enrich/google_photos_scraper.py` | 從「全部」抓 15 張照片，寫回 `cover_image_url` + `photos[14]` | 使用中 |
 | 共用 | `src/coffee_pocket/agents/shared/places_lookup.py` | Places API 共用查詢工具 | 使用中，輔助模組 |
+| 共用 | `src/coffee_pocket/agents/shared/doorplate.py` | 用門牌資料查座標、核對地址 | 使用中，輔助模組 |
+| 維護 | `src/coffee_pocket/agents/maintenance/backup_db.py` | 備份全部資料表、還原 `cafes` | 使用中 |
 | 共用 | `src/coffee_pocket/storage.py` | 上傳店家封面與圖庫照片到 R2（WebP） | 使用中，輔助模組 |
 | 共用 | `src/coffee_pocket/config.py` / `db.py` | 環境變數與 Supabase 連線 | 使用中，基礎模組 |
 
@@ -310,7 +340,13 @@ OPENROUTER_MODEL=
 
 ## 檢查方式
 
-目前專案沒有獨立的測試資料夾；整理腳本分類後，先用模組匯入檢查確認所有新路徑與依賴都能載入：
+地址與座標的規則有單元測試，不需要網路或資料庫：
+
+```bash
+uv run python -m unittest discover -s tests
+```
+
+其他腳本用模組匯入檢查，確認路徑與依賴都能載入：
 
 ```bash
 uv run python - <<'PY'

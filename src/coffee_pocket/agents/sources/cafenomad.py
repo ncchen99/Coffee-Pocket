@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 
 from ...db import get_client
+from ..shared.doorplate import DoorplateIndex, checked_location, ewkt, get_index
 
 CAFE_NOMAD_URL = "https://cafenomad.tw/api/v1.2/cafes/tainan"
 
@@ -65,41 +66,57 @@ def fetch_tainan_cafes() -> list[dict[str, Any]]:
         return resp.json()
 
 
-def upsert_cafes(items: list[dict[str, Any]]) -> tuple[int, int]:
-    """Upsert into `cafes` keyed by cafe_nomad_id, then stash raw payload + signals
-    into `reviews_raw` with source_id='cafe_nomad' (the Semantic Agent will
-    consume from there).
+def new_cafe_rows(
+    items: list[dict[str, Any]], existing_ids: set[str], index: DoorplateIndex
+) -> list[dict[str, Any]]:
+    """Build `cafes` rows for records we don't have yet.
 
-    Returns (cafes_upserted, raw_upserted).
+    Cafe Nomad is a *seed* source. Rows already in the DB are left alone: their
+    name / address / location may have been corrected since, and Cafe Nomad still
+    serves the old values. New rows never take Cafe Nomad's coordinates on trust
+    — they are user-submitted and can be far from the address beside them.
     """
-    db = get_client()
-
-    cafe_rows: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for item in items:
         cn_id = item.get("id")
-        if not cn_id:
+        if not cn_id or cn_id in existing_ids:
             continue
         lat, lon = item.get("latitude"), item.get("longitude")
-        if lat is None or lon is None:
+        source = (float(lat), float(lon)) if lat is not None and lon is not None else None
+        point, origin = checked_location(item.get("address"), source, index)
+        if point is None:
+            logger.warning("skip %r: no usable location (%s)", item.get("name"), item.get("address"))
             continue
-        cafe_rows.append(
+        if origin != "source":
+            logger.warning("%r: location %s (%s)", item.get("name"), origin, item.get("address"))
+        rows.append(
             {
                 "name": item.get("name") or "(unknown)",
                 "address": item.get("address"),
                 "cafe_nomad_id": cn_id,
-                # PostGIS geography accepts EWKT text
-                "location": f"SRID=4326;POINT({float(lon)} {float(lat)})",
+                "location": ewkt(point),
             }
         )
+    return rows
 
-    if not cafe_rows:
-        return (0, 0)
 
-    # Upsert cafes by cafe_nomad_id (unique).
-    db.table("cafes").upsert(cafe_rows, on_conflict="cafe_nomad_id").execute()
+def upsert_cafes(items: list[dict[str, Any]]) -> tuple[int, int]:
+    """Insert unseen cafes (keyed by cafe_nomad_id), then stash raw payload + signals
+    into `reviews_raw` with source_id='cafe_nomad' (the Semantic Agent will
+    consume from there).
+
+    Returns (cafes_inserted, raw_upserted).
+    """
+    db = get_client()
+
+    existing = db.table("cafes").select("cafe_nomad_id").not_.is_("cafe_nomad_id", "null").execute().data
+    cafe_rows = new_cafe_rows(items, {r["cafe_nomad_id"] for r in existing}, get_index())
+    if cafe_rows:
+        # on_conflict only guards against a concurrent run; known rows are filtered above.
+        db.table("cafes").upsert(cafe_rows, on_conflict="cafe_nomad_id", ignore_duplicates=True).execute()
 
     # Re-read so we can map cafe_nomad_id -> cafes.id for reviews_raw FK.
-    cn_ids = [r["cafe_nomad_id"] for r in cafe_rows]
+    cn_ids = [item["id"] for item in items if item.get("id")]
     id_map: dict[str, str] = {}
     # chunk the IN-list to keep URL length sane
     CHUNK = 200
@@ -147,7 +164,7 @@ def main() -> None:
     items = fetch_tainan_cafes()
     logger.info("Fetched %d records", len(items))
     cafes_n, raw_n = upsert_cafes(items)
-    logger.info("Upserted cafes=%d, reviews_raw=%d", cafes_n, raw_n)
+    logger.info("Inserted cafes=%d, reviews_raw=%d", cafes_n, raw_n)
 
 
 if __name__ == "__main__":

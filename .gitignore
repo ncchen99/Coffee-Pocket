@@ -35,3 +35,5 @@ firebase-debug.*.log
 
 .agents
 .claude
+# Tainan doorplate open data (~75 MB, re-downloadable; see docs/data-pipeline.md)
+data/doorplate/

@@ -63,7 +63,7 @@ from playwright.sync_api import (
 
 from ...db import get_client
 from ...storage import upload_cafe_cover
-from ..shared.places_lookup import find_place
+from ..shared.places_lookup import address_conflict_m, find_place
 
 logger = logging.getLogger(__name__)
 
@@ -684,6 +684,10 @@ def mark_cafe_duplicate(cafe_id: str, canonical_id: str) -> None:
     db.table("cafes").update({"duplicate_of": canonical_id}).eq("id", cafe_id).execute()
 
 
+class PlaceAddressConflict(RuntimeError):
+    """The best match is another branch, or the shop moved — needs human review."""
+
+
 def resolve_place_id(cafe: dict[str, Any]) -> str | None:
     """Look up a missing place_id via the Places API and persist it back.
 
@@ -701,6 +705,9 @@ def resolve_place_id(cafe: dict[str, Any]) -> str | None:
     place_id = place.get("id")
     if not place_id:
         return None
+    if (off := address_conflict_m(place, cafe.get("address"))) is not None:
+        # Raise instead of returning None: None means "not_found" and hides the row.
+        raise PlaceAddressConflict(f"{cafe['name']}: place {place_id} is {off:.0f} m from our address")
 
     db = get_client()
     existing = (
@@ -943,6 +950,9 @@ def run(
                 logger.info("→ resolving place_id for %s …", cafe["name"])
                 try:
                     resolved = resolve_place_id(cafe)
+                except PlaceAddressConflict as exc:
+                    logger.warning("  skip, needs review — %s", exc)
+                    continue
                 except Exception as exc:  # noqa: BLE001
                     logger.exception("Places API lookup failed: %s", exc)
                     resolved = None

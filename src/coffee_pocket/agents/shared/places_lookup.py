@@ -33,6 +33,7 @@ from typing import Any
 import httpx
 
 from ...config import settings
+from .doorplate import DoorplateIndex, distance_m, get_index
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +94,27 @@ def _is_plausible_match(query_name: str, place: dict[str, Any]) -> bool:
         )
         return False
     return True
+
+
+# A place this far from the address we hold is another branch, or the shop moved.
+MAX_PLACE_OFFSET_M = 300.0
+
+
+def address_conflict_m(
+    place: dict[str, Any], address: str | None, index: DoorplateIndex | None = None
+) -> float | None:
+    """Metres between a Google place and *our* address when they disagree, else None.
+
+    The name gate alone lets "花樓咖啡 一店" match "花樓咖啡 二店". Linking such a
+    place_id without touching the address leaves a row describing two different
+    shops, so callers must not write the place_id when this returns a distance.
+    """
+    hit = (index or get_index()).locate(address)
+    loc = place.get("location") or {}
+    if not hit or loc.get("latitude") is None or loc.get("longitude") is None:
+        return None
+    d = distance_m((hit.lat, hit.lng), (loc["latitude"], loc["longitude"]))
+    return d if d > MAX_PLACE_OFFSET_M else None
 
 
 def _post_text_search(client: httpx.Client, headers: dict[str, str], query: str) -> list[dict[str, Any]]:

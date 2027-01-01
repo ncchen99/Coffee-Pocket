@@ -21,7 +21,9 @@ Uses `uv` (not pip/poetry). Always prefix commands with `uv run`:
 uv run python -m coffee_pocket.agents.<subpackage>.<module> [flags]
 ```
 
-### Module verification (no test suite)
+### Tests and module verification
+
+`uv run python -m unittest discover -s tests` covers address/coordinate rules. Never write a cafe coordinate without `shared/doorplate.checked_location`.
 
 ```bash
 uv run python - <<'PY'
@@ -45,6 +47,7 @@ PY
 | 1. Ingest | `agents/sources/tainan_list.py` | Imports Google Maps list (Playwright) |
 | 1. Ingest | `agents/sources/insert_manual_cafes.py` | Manual/IG entries (dry-run by default) |
 | 2. Prepare | `agents/prepare/recheck_place_ids.py` | Places API lookup (dry-run by default, add `--apply`) |
+| 2. Prepare | `agents/prepare/refresh_cafes.py` | Closures, moves, coordinates, new cafes (dry-run by default; back up first with `agents/maintenance/backup_db.py`). Needs `data/doorplate/tainan.csv` |
 | 2. Prepare | `agents/prepare/dedupe_cafes.py` | Marks `duplicate_of`, not hard-delete |
 | 2. Prepare | `agents/prepare/cleanup_cafes.py` | Deletes marked records (add `--yes`) |
 | 3. Enrich | `agents/enrich/google_scraper.py` | Playwright scraper; saves to `data/reviews/<place_id>.json` |

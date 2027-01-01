@@ -16,16 +16,21 @@ marked ``not_found`` / ``duplicate_of``):
    - queries ``"<name> <address>"`` first
    - rejects matches whose name doesn't resemble the input
 
-2. Apply two collision checks against the in-memory snapshot of the DB:
+2. Compare the match with the row's own address. If they are > 300 m apart the
+   match is another branch or a relocated shop: nothing is written and the row
+   is listed for review (fix it via ``prepare.refresh_cafes`` relocations).
+
+3. Apply two collision checks against the in-memory snapshot of the DB:
    - **place_id collision**: another row already owns this place_id →
      mark current row ``duplicate_of`` that row.
    - **name collision**: another row's name normalizes to Google's
-     canonical ``displayName`` → also a duplicate.
+     canonical ``displayName`` *and* that row has no place_id of its own →
+     also a duplicate. Same name with a different place_id is another branch.
 
-3. Otherwise: overwrite ``name`` with Google's ``displayName``, write
+4. Otherwise: overwrite ``name`` with Google's ``displayName``, write
    ``google_place_id`` + ``google_maps_url`` + ``business_status``.
 
-4. If find_place returns None → mark ``business_status='not_found'``.
+5. If find_place returns None → mark ``business_status='not_found'``.
 
 The snapshot is updated after each write so collisions inside this batch
 also get caught.
@@ -45,7 +50,7 @@ import time
 from typing import Any
 
 from ...db import get_client
-from ..shared.places_lookup import _normalize_name, find_place
+from ..shared.places_lookup import _normalize_name, address_conflict_m, find_place
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +117,7 @@ def run(*, apply: bool, limit: int | None, sleep_ms: int, include_short_pids: bo
         targets = targets[:limit]
 
     by_pid, by_name = _build_indexes(rows)
+    pid_by_row = {r["id"]: r.get("google_place_id") for r in rows}
 
     mode = "APPLY" if apply else "DRY-RUN"
     print(f"[{mode}] re-resolving {len(targets)} cafes (of {len(rows)} total)\n")
@@ -122,6 +128,7 @@ def run(*, apply: bool, limit: int | None, sleep_ms: int, include_short_pids: bo
         "dup_by_place_id": 0,
         "dup_by_name": 0,
         "not_found": 0,
+        "address_conflict": 0,  # other branch / moved — needs review, never auto-written
         "unchanged": 0,         # exact same place_id + name already
     }
     suspicious: list[tuple[dict[str, Any], dict[str, Any]]] = []
@@ -145,6 +152,14 @@ def run(*, apply: bool, limit: int | None, sleep_ms: int, include_short_pids: bo
         new_uri = place.get("googleMapsUri")
         new_norm = _normalize_name(new_name)
 
+        # ---- Wrong branch / relocated: never link a place_id to someone else's address
+        if (off := address_conflict_m(place, row.get("address"))) is not None:
+            print(f"  [{i}/{len(targets)}] ⚠ address conflict ({off:.0f} m): {our_name!r} @ {row.get('address')} → {new_name!r} @ {place.get('formattedAddress')}")
+            counters["address_conflict"] += 1
+            if sleep_ms:
+                time.sleep(sleep_ms / 1000)
+            continue
+
         # ---- Collision: place_id already owned by a *different* row
         pid_owner = by_pid.get(new_pid)
         if pid_owner and pid_owner != row["id"]:
@@ -158,7 +173,7 @@ def run(*, apply: bool, limit: int | None, sleep_ms: int, include_short_pids: bo
 
         # ---- Collision: another row already has the canonical name
         name_owner = by_name.get(new_norm)
-        if name_owner and name_owner != row["id"]:
+        if name_owner and name_owner != row["id"] and not pid_by_row.get(name_owner):
             print(f"  [{i}/{len(targets)}] ⊕ dup-by-name: {our_name!r} → {new_name!r} (canonical {name_owner})")
             counters["dup_by_name"] += 1
             if apply:
@@ -199,6 +214,7 @@ def run(*, apply: bool, limit: int | None, sleep_ms: int, include_short_pids: bo
                 del by_name[old_norm]
             by_name[new_norm] = row["id"]
             by_pid[new_pid] = row["id"]
+            pid_by_row[row["id"]] = new_pid
 
         if sleep_ms:
             time.sleep(sleep_ms / 1000)

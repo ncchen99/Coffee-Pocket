@@ -1,0 +1,400 @@
+{
+ "note": "人工查證過的搬遷／地址補正與新增店家。name 與 address 來自 source_url；Google 只用來核對 place id 與營業狀態。",
+ "relocations": [
+  {
+   "cafe_id": "b3f28668-5bb5-4b34-9178-24976ab7f205",
+   "name": "花樓咖啡 Follow Coffee 二店",
+   "address": "臺南市中西區民權路三段55號",
+   "kind": "wrong_branch",
+   "source_url": "https://nigi33kimo.pixnet.net/blog/posts/7118054701"
+  },
+  {
+   "cafe_id": "b7f6a02b-28ec-41f4-b59d-a1b27ca0a2e7",
+   "name": "洄響咖啡 In echo cafe",
+   "address": "臺南市東區裕農路310號",
+   "kind": "moved",
+   "source_url": "https://footinder.com.tw/tag/%E6%8E%A5%E5%8F%97%E8%A8%82%E4%BD%8D/page/1549/"
+  },
+  {
+   "cafe_id": "609e019f-c349-44a1-be1e-5bb014bc1bd1",
+   "name": "IZZY CAFE",
+   "address": "臺南市中西區永福路二段35巷2號",
+   "kind": "moved",
+   "source_url": "https://www.fox-saying.com/blog/posts/854572880095375294"
+  },
+  {
+   "cafe_id": "dcc7c96e-b33c-4f99-ac2f-155d06ecb1ab",
+   "name": "微笑日作菓子",
+   "address": "臺南市南區永成路三段501號",
+   "kind": "moved",
+   "source_url": "https://taiwan17go.com/dessertsintainansouthdistrict/"
+  },
+  {
+   "cafe_id": "61148d06-773e-4c9e-8bae-6c947a65cadf",
+   "name": "木門厝 Moment Cafe",
+   "address": "臺南市安平區運河路13巷33號",
+   "kind": "moved",
+   "source_url": "https://travel.yam.com/place/25731"
+  },
+  {
+   "cafe_id": "7d0bcb1b-c8fd-47db-9d35-89ecb132b570",
+   "name": "首富咖啡 Home caf'e",
+   "address": "臺南市新市區忠孝街148號",
+   "kind": "moved",
+   "source_url": "https://www.sinshih.gov.tw/News_Content.aspx?n=21675&s=7678196"
+  },
+  {
+   "cafe_id": "5b841914-0291-4f1a-9d52-c00203fd8224",
+   "name": "AT Coffee 艾緹咖啡",
+   "address": "臺南市安平區慶平路567號",
+   "kind": "moved",
+   "source_url": "https://www.eaters.tw/place/cafe/tainan/12036"
+  },
+  {
+   "cafe_id": "d2c67b38-9b46-4cea-8619-9a3158ce0b66",
+   "name": "鹿柴咖啡",
+   "address": "臺南市安平區育平九街377號",
+   "kind": "moved",
+   "source_url": "https://blog.pepe.tw/17566"
+  },
+  {
+   "cafe_id": "eb6a87d8-55e4-42ac-9448-3f52cd69d537",
+   "name": "夢蟲 Worm Coffee Stand (To Go Only）",
+   "address": "臺南市中西區萬昌街87號",
+   "kind": "moved",
+   "source_url": "https://thiskp.com/2022/08/04/wormcoffeestand/"
+  },
+  {
+   "cafe_id": "c8ab01cb-44f3-47cc-9292-e9b9b56a2db1",
+   "name": "存憶 Cafe Bar",
+   "address": "臺南市中西區忠孝街45號",
+   "kind": "moved",
+   "source_url": "https://rexedson.pixnet.net/blog/post/336991445"
+  },
+  {
+   "cafe_id": "4c1eb18f-dc39-4f83-bf03-11df9d401ce5",
+   "name": "沒有咖啡",
+   "address": "臺南市北區北園街46巷13號",
+   "kind": "moved",
+   "source_url": "https://rexedson.pixnet.net/blog/posts/17337542029"
+  },
+  {
+   "cafe_id": "78bce814-0e6a-4f5d-aa45-12ab20fa9ce1",
+   "name": "漫步日光",
+   "address": "臺南市新營區中山路50-3號",
+   "kind": "moved",
+   "source_url": "https://nataslife.com/sunwalk/"
+  },
+  {
+   "cafe_id": "59c81419-55e7-4bff-a36a-50b8e5396d31",
+   "name": "MINI.D COFFEE 崇德館",
+   "address": "臺南市東區崇明二十四街82號",
+   "kind": "wrong_address",
+   "source_url": "https://www.donutes.com.tw/minid/tw/location"
+  },
+  {
+   "cafe_id": "9d61cf6b-ca94-40ca-883d-23b5e60db2bb",
+   "name": "西門洋行",
+   "address": "臺南市北區西門路四段33巷24號",
+   "kind": "moved",
+   "source_url": "https://kellylife.tw/simencafe/"
+  },
+  {
+   "cafe_id": "8ccb2389-c7a1-4062-a0ea-15bd6bbeb642",
+   "name": "銅板咖啡",
+   "address": "臺南市中西區民權路二段116號",
+   "kind": "moved",
+   "source_url": "https://www.twincn.com/item.aspx?no=37747873"
+  },
+  {
+   "cafe_id": "b2704841-8444-4a09-b775-68a48e473110",
+   "name": "無飲台南一中店（現萃茶專賣店）",
+   "address": "臺南市東區東寧路西段3號",
+   "kind": "wrong_address",
+   "source_url": "https://spot.line.me/detail/947643918911017803"
+  },
+  {
+   "cafe_id": "6afdaec2-cbdd-4d55-bc50-419f3d0a483d",
+   "name": "Django決哥手烘咖啡吧-裕農店",
+   "address": "臺南市東區裕農路952號",
+   "kind": "wrong_branch",
+   "source_url": "https://ifoodie.tw/restaurant/6616912deb74c4ebc9326557"
+  },
+  {
+   "cafe_id": "9e69d9f0-75fd-44e4-ad02-c47cb6458db9",
+   "name": "THE YUAN 安和店｜COFFEE 咖啡",
+   "address": "臺南市安南區安和路一段339號",
+   "kind": "wrong_branch",
+   "source_url": "https://www.facebook.com/theyuancoffee"
+  },
+  {
+   "cafe_id": "2fd4eb19-d9f2-42a7-a02c-fd9c8f4a7e2a",
+   "name": "雷巴咖啡烘焙道場 I 山形外帶店 I 溫度手沖 I 療癒拿鐵 I 冠軍風味 I 專營咖啡豆 I 咖啡濾掛包",
+   "address": "臺南市永康區小東路423巷16-3號",
+   "kind": "wrong_branch",
+   "source_url": "https://www.rebacoffee.com/about?item=9"
+  },
+  {
+   "cafe_id": "41839666-b264-49b4-9f46-eba755146885",
+   "name": "Mini Izzy cafe 小東店",
+   "address": "臺南市永康區忠義街53號",
+   "kind": "moved",
+   "source_url": "https://www.facebook.com/miniizzycoffee/"
+  },
+  {
+   "cafe_id": "c1648565-ba62-4e81-af45-d1cc9db19044",
+   "name": "奇美咖啡館(柳營奇美醫院)",
+   "address": "臺南市柳營區太康里太康201號",
+   "kind": "wrong_branch",
+   "source_url": "https://ma.olc.tw/institution/1141090512/"
+  },
+  {
+   "cafe_id": "77fcafdb-a7fe-4064-8993-6c8b93ff4809",
+   "name": "穎可達Incosda Coffee 關廟服務區店-單品咖啡、水果咖啡、咖啡禮盒",
+   "address": "臺南市龍崎區國道三號關廟服務區（北上）",
+   "kind": "wrong_branch",
+   "source_url": "https://www.incosda.com.tw/edcontent_d.php?lang=tw&tb=3&id=80",
+   "point": [
+    22.9295732,
+    120.3515421
+   ],
+   "point_source": "https://www.openstreetmap.org/relation/16878226"
+  }
+ ],
+ "additions": [
+  {
+   "name": "喝起來 Bottoms Up",
+   "address": "臺南市東區長榮路三段131號",
+   "google_place_id": "ChIJYyRiTwB3bjQRea5rypQqGkg",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/95d9878e-1883-47aa-95e8-bc359a2c0a70",
+   "cafe_nomad_id": "95d9878e-1883-47aa-95e8-bc359a2c0a70"
+  },
+  {
+   "name": "Mini Izzy cafe 民族店",
+   "address": "臺南市中西區民族路三段150號",
+   "google_place_id": "ChIJr04mH_13bjQROTq5PVzz3ac",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/eac50485-9aeb-4128-826f-51ba74b31b33",
+   "cafe_nomad_id": "eac50485-9aeb-4128-826f-51ba74b31b33"
+  },
+  {
+   "name": "私人藏豆 永康店",
+   "address": "臺南市永康區永平街161號",
+   "google_place_id": "ChIJYUF1Ic5wbjQRRTuzRStamdk",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/431c4a4f-febf-4c9b-93ba-c99f7b6571e7",
+   "cafe_nomad_id": "431c4a4f-febf-4c9b-93ba-c99f7b6571e7"
+  },
+  {
+   "name": "路咖啡",
+   "address": "臺南市北區長榮路五段55號一樓",
+   "google_place_id": "ChIJf-YS7sN3bjQRs0QfhmL06pw",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/12001793115"
+  },
+  {
+   "name": "古行咖啡",
+   "address": "臺南市中西區民族路二段399號",
+   "google_place_id": "ChIJQ62xaGF2bjQRhum1tpGPKsc",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/12740667502"
+  },
+  {
+   "name": "Bus-7 Café",
+   "address": "臺南市中西區南門路73號",
+   "google_place_id": "ChIJg2f4W312bjQR9rpQrP89Kpo",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/2833052870"
+  },
+  {
+   "name": "浪漫治癒咖啡專門店",
+   "address": "臺南市中西區民族路二段279號",
+   "google_place_id": "ChIJ0c38gRV3bjQRiFUrgcYilwI",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/4570579391"
+  },
+  {
+   "name": "珈琲地圖",
+   "address": "臺南市中西區永福路二段35巷5號",
+   "google_place_id": "ChIJK-R3Pc9yBxQR-fbIa3rc4jE",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/4663403195"
+  },
+  {
+   "name": "正典咖啡館",
+   "address": "臺南市新營區金華路一段273號",
+   "google_place_id": "ChIJZVawmc-FbjQR4_S-VSRydCM",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/4696026989"
+  },
+  {
+   "name": "果核抵家",
+   "address": "臺南市中西區民族路二段317巷3號",
+   "google_place_id": "ChIJfVsfhmF2bjQRtTPn8ESPaqs",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/5291126321"
+  },
+  {
+   "name": "新化老街咖啡",
+   "address": "臺南市新化區中正路421號",
+   "google_place_id": "ChIJ_XVzZnpwbjQRDIw8xBDqKfQ",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/6108944485"
+  },
+  {
+   "name": "木華咖啡",
+   "address": "臺南市中西區青年路12號",
+   "google_place_id": "ChIJuXZBK492bjQR77v1Dtavras",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/6121452856"
+  },
+  {
+   "name": "品皇咖啡 新營店",
+   "address": "臺南市新營區新南里復興路500號",
+   "google_place_id": "ChIJ2ZE7PdWFbjQRg0NZj0NZNOc",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/6470897689"
+  },
+  {
+   "name": "Yum Yum Café",
+   "address": "臺南市東區林森路二段192巷5號",
+   "google_place_id": "ChIJ_fEdKL52bjQR4TvS4wn7ngQ",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/8153321409"
+  },
+  {
+   "name": "晒晒子咖啡",
+   "address": "臺南市南區國華街一段92號",
+   "google_place_id": "ChIJeTeMBGF3bjQRDP7NhYZACiI",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/10724776334"
+  },
+  {
+   "name": "烘大師鮮焙咖啡店",
+   "address": "臺南市中西區府前路一段411號",
+   "google_place_id": "ChIJIedNaHt2bjQRj1vUuHI6p6w",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/10724776335"
+  },
+  {
+   "name": "愛兔比咖啡",
+   "address": "臺南市白河區白河里中山路236號",
+   "google_place_id": "ChIJB9NwXvKPbjQR6tAO-SvAskM",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/11210503585"
+  },
+  {
+   "name": "克勞斯咖啡店（台南店）",
+   "address": "臺南市中西區公園路129號",
+   "google_place_id": "ChIJP3JZXCh3bjQRHqehLICnQac",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/12385968601"
+  },
+  {
+   "name": "Super Ray Coffee",
+   "address": "臺南市中西區民族路三段19之1號",
+   "google_place_id": "ChIJu8uaPbF3bjQRY2eKqqnyh4U",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/12811189001"
+  },
+  {
+   "name": "迎家豐",
+   "address": "臺南市中西區永福路一段25號一樓",
+   "google_place_id": "ChIJd5S-RQB3bjQRdtC3VxlfI2I",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/13200046123"
+  },
+  {
+   "name": "Mirora Coffee Roaster",
+   "address": "臺南市北區成功路68巷45號",
+   "google_place_id": "ChIJ7UjtqX93bjQRa6GiRylKES0",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/13606989401"
+  },
+  {
+   "name": "彼得好咖啡",
+   "address": "臺南市東區崇成里崇德路622號",
+   "google_place_id": "ChIJZR1pDgB1bjQRkv5at2L9S7o",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/13707024829"
+  },
+  {
+   "name": "已經沒有關係了咖啡",
+   "address": "臺南市南區大德街141巷49之11號",
+   "google_place_id": "ChIJEfnGLSB3bjQRjsYd8t7h1Ro",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/14372398501"
+  },
+  {
+   "name": "雨露森林景觀咖啡",
+   "address": "臺南市白河區關嶺里關子嶺122之6號",
+   "google_place_id": "ChIJTZ-C8s6NbjQRiG5s1SycCh4",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/way/1480680466"
+  },
+  {
+   "name": "說說而已 coffee & dessert",
+   "address": "臺南市安平區安平路772號",
+   "google_place_id": "ChIJP_lsztl3bjQRtgrt2rmpDK0",
+   "source": "web",
+   "source_url": "https://lifeapi.zodic.dev/rec-post/978635f3-ff42-461e-b372-76cb042704f8"
+  },
+  {
+   "name": "潺潺咖啡",
+   "address": "臺南市東區崇信街50巷5弄52號",
+   "google_place_id": "ChIJ0cIhEc53bjQRQ6FDkZAqMb4",
+   "source": "web",
+   "source_url": "https://www.isfoodlife.com/2026/09/tainan-chan-chan-coffee.html"
+  },
+  {
+   "name": "CHiLLViBE",
+   "address": "臺南市北區東豐路225號",
+   "google_place_id": "ChIJcRU3-r12bjQRqKFCZVM7gvc",
+   "source": "web",
+   "source_url": "https://www.threads.com/@kefoodlife/post/DMusFFIyYQO/"
+  },
+  {
+   "name": "柔光與貓咖啡",
+   "address": "臺南市永康區勝利街221號",
+   "google_place_id": "ChIJaQfcSwB3bjQRAXODz5TgZ5Q",
+   "source": "web",
+   "source_url": "https://tw.trip.com/moments/detail/yongkang-district-2015967-141285209/"
+  },
+  {
+   "name": "萩咖啡 Hagi coffee",
+   "address": "臺南市中西區中正路108巷10號",
+   "google_place_id": "ChIJ37OLR2N3bjQRHNBhC0zuQs4",
+   "source": "web",
+   "source_url": "https://ku5553221.pixnet.net/blog/posts/845622833480857507"
+  },
+  {
+   "name": "叁沌 Sandun Coffee",
+   "address": "臺南市中西區公園路61號",
+   "google_place_id": "ChIJw2LbaLd3bjQRqMp2VeKrZmU",
+   "source": "web",
+   "source_url": "https://ku5553221.pixnet.net/blog/posts/12226869649"
+  },
+  {
+   "name": "FAAA Coffee",
+   "address": "臺南市中西區中正路183號",
+   "google_place_id": "ChIJ0y4LLZR3bjQRnUBsTSIV1RY",
+   "source": "web",
+   "source_url": "https://www.tainanoutlook.com/blog/83033699"
+  },
+  {
+   "name": "KAPISIU KOFFEE",
+   "address": "臺南市安平區安北路425號",
+   "google_place_id": "ChIJ1b_QbQDZbTQRlIqhh_4vWfM",
+   "source": "web",
+   "source_url": "https://dalang.tw/kapisiu-koffee/"
+  },
+  {
+   "name": "THE YUAN 中正店",
+   "address": "臺南市中西區中正路86號",
+   "google_place_id": "ChIJhez_dnh3bjQRmXG1-bOtftc",
+   "source": "web",
+   "source_url": "https://www.facebook.com/theyuancoffee"
+  }
+ ]
+}

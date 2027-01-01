@@ -21,7 +21,7 @@ import { AddTagModal } from "@/components/cafe/AddTagModal";
 import type { CafeDetail, PlatformTagKey } from "@/types/cafe";
 import { useVoteTag, useClearVote, useUserVotesForCafe, useDeleteCafeTag } from "@/hooks/useTagVote";
 import { useAuth } from "@/hooks/useAuth";
-import { formatDistance, formatPriceLevel, orderHoursFromToday } from "@/lib/format";
+import { cafeStatusOverride, formatDistance, formatPriceLevel, orderHoursFromToday } from "@/lib/format";
 import { shareUrl } from "@/lib/share";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import type { CafeActions } from "@/hooks/useCafeActions";
@@ -93,6 +93,7 @@ export function CafeDetailContent({
     }
   };
 
+  const override = cafeStatusOverride(cafe);
   const topTags = cafe.top_tags ?? [];
   const orderedHours = orderHoursFromToday(cafe.hours);
 
@@ -289,10 +290,22 @@ export function CafeDetailContent({
         <div className="mt-2">
           <div
             className={`badge badge-outline ${
-              cafe.open_now ? "text-success" : cafe.opens_at ? "text-warning" : "text-error"
+              override
+                ? override.tone === "error"
+                  ? "text-error"
+                  : override.tone === "warning"
+                    ? "text-warning"
+                    : "text-base-content/55"
+                : cafe.open_now
+                  ? "text-success"
+                  : cafe.opens_at
+                    ? "text-warning"
+                    : "text-error"
             }`}
           >
-            {cafe.open_now
+            {override
+              ? override.text
+              : cafe.open_now
               ? cafe.closes_at
                 ? `營業中 · ${cafe.closes_at} 打烊`
                 : "營業中"

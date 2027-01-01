@@ -32,6 +32,7 @@ from playwright.sync_api import (
 
 from ...db import get_client
 from ..enrich.google_scraper import _launch_persistent, _sleep, _with_hl
+from ..shared.doorplate import checked_location, ewkt
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,10 @@ AFTER_CLICK_MS = (1500, 2800)
 
 _FID_RE = re.compile(r"!1s(0x[0-9a-f]+:0x[0-9a-f]+)", re.IGNORECASE)
 _PLACE_ID_RE = re.compile(r"!1[69]s(?:%2F|/)g(?:%2F|/)([A-Za-z0-9_]+)")  # /g/... encoded or raw
-_LATLNG_RE = re.compile(r"@(-?\d+\.\d+),(-?\d+\.\d+),")
+# `!3d<lat>!4d<lng>` is the pin. `@lat,lng` is only the map *viewport* centre —
+# often the previously clicked place, or kilometres away at low zoom — so it must
+# never be stored as the cafe's location.
+_PIN_RE = re.compile(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)")
 
 
 def parse_place_url(url: str) -> dict[str, Any]:
@@ -56,7 +60,7 @@ def parse_place_url(url: str) -> dict[str, Any]:
         out["fid"] = m.group(1)
     if m := _PLACE_ID_RE.search(url):
         out["place_id"] = m.group(1)
-    if m := _LATLNG_RE.search(url):
+    if m := _PIN_RE.search(url):
         out["lat"] = float(m.group(1))
         out["lng"] = float(m.group(2))
     return out
@@ -216,17 +220,21 @@ def upsert_to_supabase(records: list[dict[str, Any]]) -> int:
     client = get_client()
     written = 0
     for r in records:
-        if not r.get("name") or r.get("lat") is None or r.get("lng") is None:
+        # Re-parse the URL: JSON files scraped before the !3d!4d fix hold viewport centres.
+        pin = parse_place_url(r.get("url") or "")
+        source = (pin["lat"], pin["lng"]) if pin["lat"] is not None else None
+        point, origin = checked_location(r.get("address"), source)
+        if not r.get("name") or point is None:
             logger.warning("skip incomplete: %s", r.get("name"))
             continue
-        # PostGIS expects WKT; supabase-py serializes via PostgREST so we use ST_SetSRID via RPC if needed.
-        # Simpler path: insert lat/lng as text WKT — supports POINT(lng lat).
+        if origin != "source":
+            logger.warning("%s: location %s (%s)", r["name"], origin, r.get("address"))
         payload = {
             "name": r["name"],
             "address": r.get("address"),
             "google_maps_url": r.get("url"),
             "google_place_id": r.get("place_id"),
-            "location": f"SRID=4326;POINT({r['lng']} {r['lat']})",
+            "location": ewkt(point),
         }
         try:
             client.table("cafes").upsert(payload, on_conflict="google_place_id").execute()
