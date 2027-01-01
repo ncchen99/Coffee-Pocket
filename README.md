@@ -155,6 +155,14 @@ uv run uvicorn services.api.main:app --reload --port 8000
 npx supabase db push
 ```
 
+#### 避免免費專案被暫停
+
+Supabase 免費專案一週內活動太少會[自動暫停](https://supabase.com/docs/guides/platform/free-project-pausing)，所以用 GCP Cloud Scheduler 每 2 小時（台北時間 17 分）讀一筆 `cafes`。
+
+- GCP 專案：`coffee-pocket-496808`，地區 `asia-northeast1`
+- job：`supabase-keepalive`，失敗會重試，並由 Cloud Monitoring 的「Supabase keepalive 失敗」警示寄信通知
+- 更換 Supabase anon key 或專案網址時，除了前端的環境變數，也要更新這個 job 的 `apikey` header 或 URL
+
 ---
 
 ## 專案結構
