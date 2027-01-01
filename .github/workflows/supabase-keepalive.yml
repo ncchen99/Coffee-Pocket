@@ -11,6 +11,7 @@ on:
   schedule:
     - cron: '23 */6 * * *'
   workflow_dispatch: {}
+  push: { branches: [ncchen99/supabase-keepalive] }
 
 permissions: {}
 
