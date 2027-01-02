@@ -1,0 +1,7 @@
+# Only what the job needs; everything else (including .env and data/) stays out.
+*
+!pyproject.toml
+!uv.lock
+!src
+!data/doorplate/tainan.csv
+**/__pycache__

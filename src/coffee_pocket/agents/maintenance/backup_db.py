@@ -68,7 +68,12 @@ def dump_all(out: Path) -> dict[str, int]:
 def restore_cafes(src: Path, *, apply: bool) -> None:
     db = get_client()
     old = {r["id"]: r for r in json.loads((src / "cafes.json").read_text(encoding="utf-8"))}
-    now = {r["id"]: r for r in db.table("cafes").select("*").limit(10000).execute().data}
+    now: dict[str, Any] = {}
+    while True:  # the API returns at most 1000 rows per request
+        page = db.table("cafes").select("*").order("id").range(len(now), len(now) + 999).execute().data
+        now |= {r["id"]: r for r in page}
+        if len(page) < 1000:
+            break
     for cid, row in old.items():
         if cid not in now:
             print(f"  + {row['name']}（整列補回）")

@@ -1,0 +1,15 @@
+{
+  "displayName": "每月資料更新失敗（cafe-refresh）",
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "cafe-refresh 失敗或無法啟動",
+    "conditionMatchedLog": {
+      "filter": "severity>=ERROR AND ((resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"cafe-refresh\") OR (resource.type=\"cloud_scheduler_job\" AND resource.labels.job_id=\"cafe-refresh\"))"
+    }
+  }],
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "咖啡口袋的每月資料更新沒有完成。\n\n- 原因和差異：https://storage.cloud.google.com/coffee-pocket-496808-cafe-refresh/reports/latest.md\n- 執行記錄：https://console.cloud.google.com/run/jobs/details/asia-northeast1/cafe-refresh/executions?project=coffee-pocket-496808\n- 處理方式：repo 的 docs/monthly-refresh.md\n\n差異超過門檻時不會寫入任何資料。"
+  },
+  "alertStrategy": {"notificationRateLimit": {"period": "3600s"}, "autoClose": "1800s"}
+}

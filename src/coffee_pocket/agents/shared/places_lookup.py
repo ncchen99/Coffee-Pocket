@@ -161,6 +161,23 @@ def find_place(name: str, address: str | None = None, city: str = "台南") -> d
     return None
 
 
+_STATUS_FIELD_MASK = "id,displayName,location,businessStatus"
+
+
+def fetch_place_status(client: httpx.Client, place_id: str) -> dict[str, Any] | None:
+    """Place Details for comparison only: None when Google says the place_id is
+    gone (404); raises ``httpx.HTTPError`` on anything else, so an API outage is
+    never mistaken for a missing shop."""
+    r = client.get(
+        _DETAILS_ENDPOINT.format(place_id=place_id),
+        headers={"X-Goog-Api-Key": settings.google_places_api_key, "X-Goog-FieldMask": _STATUS_FIELD_MASK},
+        params={"languageCode": "zh-TW"},
+    )
+    if r.status_code == 404:
+        return None
+    return r.raise_for_status().json()
+
+
 def get_place_details(place_id: str) -> dict[str, Any] | None:
     """Fetch the canonical display name + status for an existing place_id.
 
