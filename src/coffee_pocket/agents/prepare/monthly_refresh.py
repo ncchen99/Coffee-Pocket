@@ -166,7 +166,8 @@ def fake_closures(rows: list[dict[str, Any]], n: int) -> dict[str, dict[str, Any
 
 def render(run: dict[str, Any], plan: Plan | None, candidates: list[Candidate], seen: set[str]) -> tuple[str, set[str]]:
     """Markdown report, plus the keys of every open item in it."""
-    lines = [f"# 咖啡口袋每月更新：{run['result']}", "", f"執行時間：{run['time']}（台北時間）"]
+    test = "（模擬測試，歇業的店是假的）" if run["mode"] == "simulate" else ""
+    lines = [f"# 咖啡口袋每月更新：{run['result']}{test}", "", f"執行時間：{run['time']}（台北時間）"]
     if run.get("problems"):
         lines += ["", "## 為什麼沒有寫入", "", *(f"- {p}" for p in run["problems"])]
     if plan is None:
@@ -275,7 +276,7 @@ def main() -> None:
         log("WARNING", f"已有另一份在執行（{exc}），這次不做事")
         return
     except RefreshAborted as exc:
-        log("ERROR", f"每月更新失敗：{exc}")
+        log("ERROR", f"{'模擬測試' if args.simulate_closed else '每月更新'}失敗：{exc}")
         sys.exit(1)
     except Exception as exc:
         # Type and location only: messages from HTTP clients can quote user rows.

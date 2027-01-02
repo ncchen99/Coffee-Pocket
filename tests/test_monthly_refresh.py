@@ -128,6 +128,7 @@ class MonthlyRun(unittest.TestCase):
         self.assertEqual(mr.run(self.store, apply=True, simulate_closed=2)["updates"], 2)
         with self.assertRaises(rc.RefreshAborted):
             mr.run(self.store, apply=True, simulate_closed=6)
+        self.assertIn("模擬測試", self.latest())
         self.assertEqual(self.events, [])
 
     def test_failed_backup_stops_the_write(self):
