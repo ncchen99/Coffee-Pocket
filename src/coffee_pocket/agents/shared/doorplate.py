@@ -152,7 +152,7 @@ def parse_address(text: str | None) -> Address | None:
         s = re.sub(r"^\d{3,6}", "", s)
         s = re.sub(r"^(臺灣)?臺南市", "", s)
     village = ""
-    if m := re.match(r"^[^\d路街]{1,4}?里(?=\D*\d)", s):  # 村里
+    if m := re.match(r"^[^\d路街]{1,4}?里+(?=\D*\d)", s):  # 村里（含「豐里里」這類里名末字為里者）
         village, s = m.group(0), s[m.end():]
     s = re.sub(r"^\d+鄰", "", s)
     m = re.match(r"^(.+?(?:路|街|大道)(?:[一二三四五六七八九十]段)?|[^\d]+?)(?=\d)", s)

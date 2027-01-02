@@ -155,10 +155,23 @@ def build_plan(
         else:
             point, origin = checked_location(address, current, index)
         if origin == "doorplate" and point:
-            plan.set(cid, location=ewkt(point))
-            kind = "location:moved" if m else "location:wrong_source"
-            plan.note(kind, f"{name}: 偏差 {distance_m(current, point):.0f} m @ {address}")
-        final = (point if origin == "doorplate" else None) or current
+            # Don't overwrite a coordinate that already agrees with Google with a
+            # doorplate that disagrees (e.g. rural parcel or multi-block plate errors).
+            plate_bad = (
+                not m
+                and bool(gpoint)
+                and distance_m(current, gpoint) <= REVIEW_OFFSET_M
+                and distance_m(point, gpoint) > REVIEW_OFFSET_M
+            )
+            if not plate_bad:
+                plan.set(cid, location=ewkt(point))
+                kind = "location:moved" if m else "location:wrong_source"
+                plan.note(kind, f"{name}: 偏差 {distance_m(current, point):.0f} m @ {address}")
+                final = point
+            else:
+                final = current
+        else:
+            final = current
 
         # --- status ------------------------------------------------------------
         before = r.get("business_status")

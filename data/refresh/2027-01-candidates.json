@@ -1,5 +1,5 @@
 {
- "note": "人工逐家查證 2027-01 每月自動更新報告 143 家候選後確認營業中且符合收錄標準的 25 家新店。name、address 與無門牌點位均來自非 Google 公開來源（source_url / point_source）；Google Places 僅用於核對 place_id、營業狀態與位置一致性。",
+ "note": "人工逐家查證 2027-01 每月自動更新報告 143 家候選後確認營業中且符合收錄標準的 37 家新店（首輪 25 家＋第二輪 Owner 拍板補查 12 家）。name、address 與無門牌／門牌偏移點位均來自非 Google 公開來源（source_url / point_source）；Google Places 僅用於核對 place_id、營業狀態與位置一致性。",
  "relocations": [],
  "additions": [
   {
@@ -199,6 +199,108 @@
    "source": "cafe_nomad",
    "source_url": "https://cafenomad.tw/shop/b842353f-667d-43ed-80ac-1042158413a5",
    "cafe_nomad_id": "b842353f-667d-43ed-80ac-1042158413a5"
+  },
+  {
+   "name": "奉茶・十八卯（十八卯茶屋）",
+   "address": "臺南市中西區民權路二段30號",
+   "google_place_id": "ChIJI1Ek6Il2bjQRQwgo6OUUle4",
+   "source": "web",
+   "source_url": "https://tainanshopping.tw/stores/644"
+  },
+  {
+   "name": "水道咖啡",
+   "address": "臺南市山上區山上里16號",
+   "google_place_id": "ChIJX7zJhDRlbjQR_pZBO9qajiM",
+   "source": "web",
+   "source_url": "https://waterworks.tainan.gov.tw/index.php?modify=visit&id=8"
+  },
+  {
+   "name": "末廣町女僕咖啡",
+   "address": "臺南市中西區永福路二段141號",
+   "google_place_id": "ChIJoYY-W2N2bjQRL-cmd9pDwCs",
+   "source": "web",
+   "source_url": "https://kakapengpeng.com/cafe/c05256fb-a16f-4b00-b4cd-62bcb5af659b"
+  },
+  {
+   "name": "一緒二咖啡民居",
+   "address": "臺南市中西區康樂街160號",
+   "google_place_id": "ChIJX4RJumV2bjQRRYcEl0ce4VU",
+   "source": "web",
+   "source_url": "https://cafe.isshoni-tw.com/"
+  },
+  {
+   "name": "The Shop 品香坊",
+   "address": "臺南市東區大學路西段89號1樓",
+   "google_place_id": "ChIJvbZj_ox2bjQRUj-vJ3VEuuk",
+   "source": "web",
+   "source_url": "https://sltn.fareasternhotel.com.tw/tc/restaurant/the-shop/",
+   "point": [
+    22.99661,
+    120.21415
+   ],
+   "point_source": "https://www.openstreetmap.org/node/4106815633"
+  },
+  {
+   "name": "174翼騎士驛站",
+   "address": "臺南市東山區南勢里南勢庄42之1號",
+   "google_place_id": "ChIJv5KzyqSLbjQRlkLsvfzxkTc",
+   "source": "web",
+   "source_url": "https://www.twtainan.net/zh-tw/shop/consume/9631/"
+  },
+  {
+   "name": "瑪莎園",
+   "address": "臺南市玉井區沙田里沙田25之66號",
+   "google_place_id": "ChIJGdaTs-ZgbjQRR4HFmTrNB38",
+   "source": "web",
+   "source_url": "https://media.taiwan.net.tw/zh-tw/portal/travel/details/restaurant_a15011200h_000048"
+  },
+  {
+   "name": "森甜秘境 STMJ cafe",
+   "address": "臺南市玉井區豐里里豐里89之16號",
+   "google_place_id": "ChIJl9PDYTJhbjQRV_PRpN5akUI",
+   "source": "web",
+   "source_url": "https://followweiwei.com/archives/5708"
+  },
+  {
+   "name": "陶楓咖啡-陶公鼎（創始店）",
+   "address": "臺南市安平區安平路782號",
+   "google_place_id": "ChIJVebhddV3bjQRuegIHbMVJRY",
+   "source": "web",
+   "source_url": "https://coffeebeans.cashier.ecpay.com.tw/buying-intro",
+   "point": [
+    23.000313,
+    120.161817
+   ],
+   "point_source": "https://data.gov.tw/dataset/120044"
+  },
+  {
+   "name": "新農林檜木 超跑咖啡",
+   "address": "臺南市麻豆區麻口里麻佳路二段2號",
+   "google_place_id": "ChIJVeQ2u-1-bjQR1YLzgYGlz2Y",
+   "source": "web",
+   "source_url": "https://www.hinokitw.com/",
+   "cafe_nomad_id": "226c23dd-fe32-4f1f-90b8-6ec5d0ef04ea"
+  },
+  {
+   "name": "大鋤花間咖啡生態農場 Dachu Coffee Estate",
+   "address": "臺南市東山區高原里高原109之17號",
+   "google_place_id": "ChIJ6-g_IcKMbjQR9aC9Xl8n9O4",
+   "source": "web",
+   "source_url": "https://coffeedachu.com/?page_id=351",
+   "cafe_nomad_id": "8c6751e3-656d-4db3-8397-8ecd8d437990",
+   "point": [
+    23.2832255,
+    120.5012583
+   ],
+   "point_source": "https://www.openstreetmap.org/way/1252221530"
+  },
+  {
+   "name": "手艸生活 Hand Haabu",
+   "address": "臺南市北區裕民街72巷12號",
+   "google_place_id": "ChIJcW_fL2B2bjQR2cagHwj9n-8",
+   "source": "web",
+   "source_url": "https://sunnymatcha.com/hand-haabu/",
+   "cafe_nomad_id": "b6a75208-7361-496e-95d4-08f213e1ffd2"
   }
  ]
 }

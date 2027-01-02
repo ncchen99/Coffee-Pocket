@@ -29,6 +29,8 @@ CSV = """\
 67000,6701500,十份里,3,,十份,,,４５號,158456.82,2554856.95
 67000,6703000,楠坑里,3,,楠坑,,,１２號,183768.29,2535608.28
 67000,6703000,楠坑里,2,,樹子林,,,１２號,184873.64,2536948.25
+67000,6702300,豐里里,8,,豐里,,,８９之１６號,192567.74,2559483.86
+67000,6700600,高原里,5,,高原,,,１０９之１７號,199562.21,2575488.36
 """
 INDEX = DoorplateIndex(line.split(",") for line in CSV.splitlines())
 
@@ -73,6 +75,11 @@ class Doorplate(unittest.TestCase):
     def test_village_only_address_needs_unique_match(self):
         self.assertIsNotNone(INDEX.locate("台南市七股區十份里45號"))
         self.assertIsNone(INDEX.locate("臺南市龍崎區楠坑里12號"))  # two settlements, same number
+
+    def test_village_ending_in_li_parses_cleanly(self):
+        hit = INDEX.locate("臺南市玉井區豐里里豐里89之16號")
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit.precision, "exact")
 
 
 class RootCauseWrongSourceCoordinates(unittest.TestCase):
@@ -133,6 +140,19 @@ class RootCauseWrongBranch(unittest.TestCase):
         batch = {"relocations": [{"cafe_id": "a", "address": "臺南市東區不存在路1號", "kind": "moved"}]}
         plan = build_plan([row(location=point_hex(*TEA37_TRUE))], {"a": place()}, batch, INDEX)
         self.assertEqual(plan.updates, {})
+
+    def test_good_surveyed_coordinate_is_not_overwritten_by_offset_doorplate(self):
+        # Rural doorplate CSV for 高原109之17號 is ~726 m off from the actual building.
+        actual = (23.2832255, 120.5012583)
+        r = row(
+            name="大鋤花間咖啡生態農場 Dachu Coffee Estate",
+            address="臺南市東山區高原里高原109之17號",
+            location=point_hex(*actual),
+        )
+        g = place("Dachu Coffee Estate", at=(23.2834, 120.5013))
+        plan = build_plan([r], {"a": g}, {}, INDEX)
+        self.assertEqual(plan.updates, {})
+        self.assertNotIn("review:address_conflict", plan.log)
 
 
 class Status(unittest.TestCase):
