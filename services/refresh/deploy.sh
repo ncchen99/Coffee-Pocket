@@ -6,6 +6,7 @@ source services/refresh/env.sh
 [ -f data/doorplate/tainan.csv ] || { echo "缺 data/doorplate/tainan.csv，見 docs/data-pipeline.md"; exit 1; }
 
 IMAGE="$REGION-docker.pkg.dev/$CLOUDSDK_CORE_PROJECT/$REPO/$JOB:$(git rev-parse --short HEAD)"
+DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"; export DOCKER_HOST
 DOCKER_CONFIG="$(mktemp -d)"; export DOCKER_CONFIG # don't touch the user's docker login
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 ln -s "$HOME/.docker/cli-plugins" "$DOCKER_CONFIG/cli-plugins" 2>/dev/null || true

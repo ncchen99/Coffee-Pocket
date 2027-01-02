@@ -263,7 +263,9 @@ def run(store: Store, *, apply: bool, simulate_closed: int = 0, now: datetime | 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="每月更新店家資料（預設 dry-run）")
-    ap.add_argument("--apply", action="store_true", help="通過門檻後備份並寫入")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="通過門檻後備份並寫入")
+    mode.add_argument("--dry-run", action="store_true", help="預設值；用來覆蓋排程的 --apply")
     ap.add_argument("--simulate-closed", type=int, default=0, metavar="N",
                     help="假裝有 N 家歇業來測試門檻與通知；不呼叫 Places，也絕不寫入")
     args = ap.parse_args()
