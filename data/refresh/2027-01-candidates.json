@@ -1,0 +1,204 @@
+{
+ "note": "人工逐家查證 2027-01 每月自動更新報告 143 家候選後確認營業中且符合收錄標準的 25 家新店。name、address 與無門牌點位均來自非 Google 公開來源（source_url / point_source）；Google Places 僅用於核對 place_id、營業狀態與位置一致性。",
+ "relocations": [],
+ "additions": [
+  {
+   "name": "錦囊繆劑咖啡",
+   "address": "臺南市中西區新美街125巷10號",
+   "google_place_id": "ChIJadk8DwB3bjQRb3Pz1qfyZT0",
+   "source": "openstreetmap",
+   "source_url": "https://kakapengpeng.com/cafe/b41a4836-769d-4b49-8133-4709b8d3921d",
+   "point": [
+    22.99712,
+    120.20056
+   ],
+   "point_source": "https://www.openstreetmap.org/node/13447915701"
+  },
+  {
+   "name": "Liberal café 自由派",
+   "address": "臺南市北區北園街99巷43號",
+   "google_place_id": "ChIJx6ZgaaN3bjQRA7JP7hFUn8s",
+   "source": "web",
+   "source_url": "https://imsean.pixnet.net/blog/posts/4045780083"
+  },
+  {
+   "name": "Django 決哥手烘咖啡吧-永福店",
+   "address": "臺南市中西區永福路一段90號",
+   "google_place_id": "ChIJk2MAwHZ3bjQRlWXlNH2hiXU",
+   "source": "web",
+   "source_url": "https://fatchien.tw/django-yongfu/"
+  },
+  {
+   "name": "深藍咖啡館 府連本店",
+   "address": "臺南市東區府連東路55號",
+   "google_place_id": "ChIJo5wMGpt2bjQRmcEIX0UBE8o",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/4426197792"
+  },
+  {
+   "name": "N coffee 珈琲屋",
+   "address": "臺南市新營區仁愛街60號",
+   "google_place_id": "ChIJGX8GId2FbjQRKt66Am2Rlmo",
+   "source": "web",
+   "source_url": "https://clairetila.com/n-coffee/"
+  },
+  {
+   "name": "滿足花園",
+   "address": "臺南市歸仁區大明街139巷36弄11號",
+   "google_place_id": "ChIJMzvb4nVxbjQRmqRlHI6pBag",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/7809476085"
+  },
+  {
+   "name": "這不是咖啡店",
+   "address": "臺南市東區崇學路96巷8弄1號",
+   "google_place_id": "ChIJ6ye1RPR3bjQRnNrTKIWho84",
+   "source": "web",
+   "source_url": "https://kakapengpeng.com/cafe/f9c91181-2c52-4087-9dd0-b7d9377ee372"
+  },
+  {
+   "name": "木匠手烘咖啡 國華店",
+   "address": "臺南市中西區國華街三段81號",
+   "google_place_id": "ChIJtS2c9j93bjQRYeyMUZp-O30",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/11278724741"
+  },
+  {
+   "name": "十方源咖啡",
+   "address": "臺南市東山區高原里北寮79之6號",
+   "google_place_id": "ChIJWfmPAO-MbjQRzAiRhIMds4Y",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/way/1032830940",
+   "point": [
+    23.2909,
+    120.50016
+   ],
+   "point_source": "https://www.openstreetmap.org/way/1032830940"
+  },
+  {
+   "name": "尼嚎咖啡",
+   "address": "臺南市安南區安和路一段488號",
+   "google_place_id": "ChIJrbsb2Px3bjQRZ1OJ3Mm8LgQ",
+   "source": "web",
+   "source_url": "https://kakapengpeng.com/cafe/89091018-0080-43ec-9caa-ef285486f9cb"
+  },
+  {
+   "name": "The crossline cafe 交叉線咖啡",
+   "address": "臺南市中西區友愛街251巷16號",
+   "google_place_id": "ChIJS2wECgB3bjQRzh0C52zvLyQ",
+   "source": "web",
+   "source_url": "https://imsean.pixnet.net/blog/posts/4045789062"
+  },
+  {
+   "name": "More Cafe 摩爾咖啡 臺史博店",
+   "address": "臺南市安南區長和路一段250號",
+   "google_place_id": "ChIJKaQrulh3bjQRwRcgUj47Vbk",
+   "source": "web",
+   "source_url": "https://www.nmth.gov.tw/cp.aspx?n=4689"
+  },
+  {
+   "name": "方糖咖啡茶品複合店",
+   "address": "臺南市東區府連路437號",
+   "google_place_id": "ChIJ_6XE3YR2bjQRRRlO77NBeqE",
+   "source": "web",
+   "source_url": "https://kakapengpeng.com/cafe/89a9274d-20f8-4366-af40-e75ea15192ae"
+  },
+  {
+   "name": "新園春室 The POOL",
+   "address": "臺南市東區大學路1之1號",
+   "google_place_id": "ChIJCxIUeV13bjQRWpr4NPKgfeA",
+   "source": "web",
+   "source_url": "https://shop.ichefpos.com/store/t7yOoncO/information"
+  },
+  {
+   "name": "太卡啡 Time For Coffee 東安店",
+   "address": "臺南市東區東安路146之1號",
+   "google_place_id": "ChIJ84anjNR3bjQRLL6kFNPkLt8",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/12793806117"
+  },
+  {
+   "name": "宇哥咖啡",
+   "address": "臺南市中西區國華街三段163號",
+   "google_place_id": "ChIJ-7Ye2Ih2bjQR-dWv8vJjZ6A",
+   "source": "web",
+   "source_url": "https://kakapengpeng.com/cafe/af6fcb19-bf70-45a6-b375-f43bd95047fe"
+  },
+  {
+   "name": "山裏 Plant Vibes Coffee",
+   "address": "臺南市白河區關嶺里崩山農路",
+   "google_place_id": "ChIJhW_HbSmNbjQR7am-5F7wWyo",
+   "source": "openstreetmap",
+   "source_url": "https://www.openstreetmap.org/node/12483795972",
+   "point": [
+    23.33221,
+    120.51029
+   ],
+   "point_source": "https://www.openstreetmap.org/node/12483795972"
+  },
+  {
+   "name": "DasKind 頑童主義咖啡",
+   "address": "臺南市南區健康路一段181號",
+   "google_place_id": "ChIJr-le8fF3bjQRf3tVzgt8mms",
+   "source": "web",
+   "source_url": "https://daskindcafe.com/index.php/contact/",
+   "cafe_nomad_id": "086e90bb-5f6d-449d-9fa8-31726f60eb32"
+  },
+  {
+   "name": "深作 cafe'",
+   "address": "臺南市中西區民權路二段231號",
+   "google_place_id": "ChIJWSMFxmN2bjQRwpKdZbf5DL4",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/2f91200e-4c1f-4168-8982-6d89d032b132",
+   "cafe_nomad_id": "2f91200e-4c1f-4168-8982-6d89d032b132"
+  },
+  {
+   "name": "歸旅咖啡",
+   "address": "臺南市安平區建平七街752號",
+   "google_place_id": "ChIJL96JUwZ2bjQRBjxHJwLDNtI",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/3a410430-abf0-4041-9159-dadac8a0ce99",
+   "cafe_nomad_id": "3a410430-abf0-4041-9159-dadac8a0ce99"
+  },
+  {
+   "name": "小野珈琲",
+   "address": "臺南市東區崇善二街74號",
+   "google_place_id": "ChIJ5bp26qF2bjQRAZ6Dqco2_UA",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/583ed0c1-4ef6-46d3-b58d-c46dcdb195bf",
+   "cafe_nomad_id": "583ed0c1-4ef6-46d3-b58d-c46dcdb195bf"
+  },
+  {
+   "name": "盧西咖啡工作室",
+   "address": "臺南市北區育德二路340號",
+   "google_place_id": "ChIJHXissFd2bjQRQeUgrXl7e2M",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/8309a7c7-2a75-49db-b6e9-176c0b781b22",
+   "cafe_nomad_id": "8309a7c7-2a75-49db-b6e9-176c0b781b22"
+  },
+  {
+   "name": "白色小舖子咖啡館",
+   "address": "臺南市東區裕信路166號",
+   "google_place_id": "ChIJ_c8kU7F2bjQRkSYhvQ7Wo0Y",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/9900de78-4a89-438a-8ec8-3c1e59a2396f",
+   "cafe_nomad_id": "9900de78-4a89-438a-8ec8-3c1e59a2396f"
+  },
+  {
+   "name": "有邑家 Home from Home Cafe",
+   "address": "臺南市北區海安路三段147號",
+   "google_place_id": "ChIJNydw4lp3bjQRm6YucU6WqbU",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/a5cae1cf-4005-4376-8fb5-dde1365f3296",
+   "cafe_nomad_id": "a5cae1cf-4005-4376-8fb5-dde1365f3296"
+  },
+  {
+   "name": "屋裡咖啡",
+   "address": "臺南市永康區東橋三路476號",
+   "google_place_id": "ChIJw8gmmCN3bjQR7BnKZSrTRnc",
+   "source": "cafe_nomad",
+   "source_url": "https://cafenomad.tw/shop/b842353f-667d-43ed-80ac-1042158413a5",
+   "cafe_nomad_id": "b842353f-667d-43ed-80ac-1042158413a5"
+  }
+ ]
+}

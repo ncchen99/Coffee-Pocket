@@ -209,11 +209,14 @@ def _plan_inserts(plan: Plan, rows: list[dict[str, Any]], batch: dict[str, Any],
         if pid in by_pid:
             plan.note("insert:already_exists", name)
             continue
-        hit = index.locate(a["address"])
-        if not hit or hit.precision == "near":
-            plan.note("review:new_without_doorplate", f"{name} @ {a['address']}")
-            continue
-        point = (hit.lat, hit.lng)
+        if a.get("point") and a.get("point_source"):  # surveyed by hand, for places without a doorplate
+            point = tuple(a["point"])
+        else:
+            hit = index.locate(a["address"])
+            if not hit or hit.precision == "near":
+                plan.note("review:new_without_doorplate", f"{name} @ {a['address']}")
+                continue
+            point = (hit.lat, hit.lng)
         twin = next((n for n, p in known if distance_m(p, point) < 150 and name_similarity(n, name) >= 0.8), None)
         if twin:
             plan.note("review:possible_duplicate", f"{name} ≈ {twin} @ {a['address']}")

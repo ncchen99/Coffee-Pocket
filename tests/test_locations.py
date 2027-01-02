@@ -172,6 +172,35 @@ class Additions(unittest.TestCase):
         existing = row(id="b", name=ins["name"], google_place_id="P2", location=r["location"], slug=ins["slug"])
         self.assertEqual(build_plan([r, existing], {"a": place()}, {"additions": [self.new]}, INDEX).inserts, [])
 
+    def test_insert_with_surveyed_point_works_without_doorplate(self):
+        r = row(location=point_hex(*TEA37_TRUE))
+        rural = {
+            "name": "山裏 Plant Vibes Coffee",
+            "address": "臺南市白河區關嶺里崩山農路",
+            "google_place_id": "P3",
+            "source": "openstreetmap",
+            "source_url": "https://www.openstreetmap.org/node/12483795972",
+            "point": [23.33221, 120.51029],
+            "point_source": "https://www.openstreetmap.org/node/12483795972",
+        }
+        plan = build_plan([r], {"a": place()}, {"additions": [rural]}, INDEX)
+        (ins,) = plan.inserts
+        self.assertEqual(ins["location"], "SRID=4326;POINT(120.51029 23.33221)")
+        self.assertEqual(check_guards(plan, [r]), [])
+
+    def test_insert_with_point_without_source_is_rejected(self):
+        r = row(location=point_hex(*TEA37_TRUE))
+        no_src = {
+            "name": "山裏 Plant Vibes Coffee",
+            "address": "臺南市白河區關嶺里崩山農路",
+            "google_place_id": "P3",
+            "source": "openstreetmap",
+            "point": [23.33221, 120.51029],
+        }
+        plan = build_plan([r], {"a": place()}, {"additions": [no_src]}, INDEX)
+        self.assertEqual(plan.inserts, [])
+        self.assertIn("review:new_without_doorplate", plan.log)
+
 
 if __name__ == "__main__":
     unittest.main()
