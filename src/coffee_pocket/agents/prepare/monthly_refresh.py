@@ -175,7 +175,7 @@ def render(run: dict[str, Any], plan: Plan | None, candidates: list[Candidate], 
     lines += [
         "", "## 筆數", "",
         f"- 店家總數：{run['rows']}（營業中 {run['visible']}）",
-        f"- {'更新' if run['result'] == '已寫入' else '會更新'}：{len(plan.updates)} 家",
+        f"- {'更新' if run.get('applied') else '會更新'}：{len(plan.updates)} 家",
         f"- Places 查詢：{run['places_calls']} 次",
         f"- 備份：{run.get('backup') or '沒有寫入，所以沒有備份'}",
     ]
@@ -245,7 +245,8 @@ def run(store: Store, *, apply: bool, simulate_closed: int = 0, now: datetime | 
                 left = build_plan(fetch_rows(), places, {}, get_index()).updates
                 if left:
                     raise RuntimeError(f"寫入後核對不符，還有 {len(left)} 家和預期不同")
-                info["result"] = "已寫入"
+                info["result"] = "已寫入" if plan.updates else "已完成，沒有資料要改"
+                info["applied"] = True
             else:
                 info["result"] = "只預覽，沒有寫入"
         except Exception as exc:
@@ -256,7 +257,7 @@ def run(store: Store, *, apply: bool, simulate_closed: int = 0, now: datetime | 
             info["new_items"] = len(keys - seen)
             store.write(f"reports/{run_id}.md", report)
             store.write("reports/latest.md", report)
-            if info["result"] == "已寫入":
+            if info.get("applied"):
                 store.write("state/seen.json", json.dumps(sorted(keys), ensure_ascii=False))
             info["report"] = report
     return info

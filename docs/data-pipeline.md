@@ -73,6 +73,8 @@ Coffee Pocket 目前的重點是整理臺南咖啡廳資料，先把不同來源
 
 ### 2.5 定期更新（歇業、搬遷、座標、新店）
 
+歇業、暫停營業、恢復營業和座標每月會自動更新一次，說明在 [monthly-refresh.md](monthly-refresh.md)。下面是手動流程，用來寫入查證過的搬遷和新店。
+
 先下載臺南市門牌坐標資料，放到 `data/doorplate/tainan.csv`（已加入 `.gitignore`）。下載頁：<https://data.gov.tw/dataset/120044>，每年更新一次。匯入和更新腳本都用它核對「地址」和「座標」是否指向同一個地方。
 
 ```bash
@@ -261,10 +263,12 @@ agents/
 | 階段 | 檔案 | 用途 | 狀態 |
 | --- | --- | --- | --- |
 | 1. 取得資料與匯入 | `src/coffee_pocket/agents/sources/cafenomad.py` | 抓 Cafe Nomad 臺南資料，寫入 `cafes` / `reviews_raw` | 使用中 |
+| 1. 取得資料與匯入 | `src/coffee_pocket/agents/sources/candidates.py` | 從 Cafe Nomad、OpenStreetMap 找新店候選，只列清單 | 使用中 |
 | 1. 取得資料與匯入 | `src/coffee_pocket/agents/sources/tainan_list.py` | 匯入 Google Maps 臺南清單 | 使用中 |
 | 1. 取得資料與匯入 | `src/coffee_pocket/agents/sources/insert_manual_cafes.py` | 匯入手動整理的 IG / 人工清單 | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/recheck_place_ids.py` | 用 Places API 更新名稱、Place ID，並標記可疑重複 | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/refresh_cafes.py` | 更新歇業狀態、搬遷、座標，並加入新店 | 使用中 |
+| 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/monthly_refresh.py` | 每月自動更新，在 Cloud Run Job 執行 | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/dedupe_cafes.py` | 互動式檢查重複店家，標記 `duplicate_of` | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/cleanup_cafes.py` | 刪除 `not_found` 與 `duplicate_of` 資料 | 使用中 |
 | 2. 資料更新與清理 | `src/coffee_pocket/agents/prepare/generate_pinyin.py` | 為新店家產生 `name_pinyin` 與 `slug` | 使用中 |

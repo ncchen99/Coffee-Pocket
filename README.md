@@ -163,6 +163,10 @@ Supabase 免費專案一週內活動太少會[自動暫停](https://supabase.com
 - job：`supabase-keepalive`，失敗會重試，並由 Cloud Monitoring 的「Supabase keepalive 失敗」警示寄信通知
 - 更換 Supabase anon key 或專案網址時，除了前端的環境變數，也要更新這個 job 的 `apikey` header 或 URL
 
+#### 每月自動更新店家資料
+
+Cloud Run Job `cafe-refresh` 每月 2 日更新歇業、暫停營業和座標，失敗會寄信。查看結果、暫停和還原的方式在 [docs/monthly-refresh.md](docs/monthly-refresh.md)。
+
 ---
 
 ## 專案結構

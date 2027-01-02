@@ -48,6 +48,7 @@ PY
 | 1. Ingest | `agents/sources/insert_manual_cafes.py` | Manual/IG entries (dry-run by default) |
 | 2. Prepare | `agents/prepare/recheck_place_ids.py` | Places API lookup (dry-run by default, add `--apply`) |
 | 2. Prepare | `agents/prepare/refresh_cafes.py` | Closures, moves, coordinates, new cafes (dry-run by default; back up first with `agents/maintenance/backup_db.py`). Needs `data/doorplate/tainan.csv` |
+| 2. Prepare | `agents/prepare/monthly_refresh.py` | Unattended monthly version of `refresh_cafes` on Cloud Run Job `cafe-refresh`; see `docs/monthly-refresh.md`. Merging does not deploy it — run `services/refresh/deploy.sh` |
 | 2. Prepare | `agents/prepare/dedupe_cafes.py` | Marks `duplicate_of`, not hard-delete |
 | 2. Prepare | `agents/prepare/cleanup_cafes.py` | Deletes marked records (add `--yes`) |
 | 3. Enrich | `agents/enrich/google_scraper.py` | Playwright scraper; saves to `data/reviews/<place_id>.json` |
