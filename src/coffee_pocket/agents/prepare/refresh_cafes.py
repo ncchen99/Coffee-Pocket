@@ -21,9 +21,13 @@ Rules
   already hides them from list / map / search.
 * ``permanently_closed`` is never auto-reopened — someone may have set it by hand.
 * Coordinates change only when they are > 80 m from the row's own doorplate.
-* Anything ambiguous goes to the review list instead of being written.
+* A place_id whose name or location no longer matches the row may describe some
+  other shop, so its status is not applied either.
+* Anything ambiguous goes to the review list instead of being written. The list
+  links to the place on Google Maps rather than quoting Google's data.
 
 Cost: one Place Details (Pro) call per cafe; 5,000/month are free.
+The unattended monthly run is ``prepare.monthly_refresh``, with tighter limits.
 
 Usage
 -----
@@ -38,6 +42,8 @@ import argparse
 import json
 import struct
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -45,9 +51,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import httpx
+
+from ...config import settings
 from ...db import get_client
 from ..shared.doorplate import MAX_OFFSET_M, DoorplateIndex, checked_location, distance_m, ewkt, get_index, in_tainan
-from ..shared.places_lookup import get_place_details, name_similarity
+from ..shared.places_lookup import fetch_place_status, name_similarity
 from .generate_pinyin import to_pinyin, to_slug_base
 
 STATUS_MAP = {
@@ -55,9 +64,22 @@ STATUS_MAP = {
     "CLOSED_TEMPORARILY": "temporarily_closed",
     "CLOSED_PERMANENTLY": "permanently_closed",
 }
-MAX_CLOSED_RATIO = 0.20
 # Google's pin vs. where we put the marker; beyond this the row needs a human.
 REVIEW_OFFSET_M = 150.0
+
+
+class RefreshAborted(RuntimeError):
+    """Something looks wrong; nothing has been written."""
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Refuse the whole run when a plan exceeds any of these."""
+
+    closed_ratio: float = 0.20
+    closed: int | None = None
+    hidden: int | None = None  # closed for good + temporarily
+    updates: int | None = None
 
 
 @dataclass
@@ -67,6 +89,7 @@ class Plan:
     inserts: list[dict[str, Any]] = field(default_factory=list)
     log: dict[str, list[str]] = field(default_factory=dict)
     newly_closed: int = 0
+    newly_hidden: int = 0
 
     def note(self, kind: str, text: str) -> None:
         self.log.setdefault(kind, []).append(text)
@@ -139,27 +162,39 @@ def build_plan(
 
         # --- status ------------------------------------------------------------
         before = r.get("business_status")
+        if before == "not_found":  # hidden on purpose (cleanup or a restore)
+            continue
+        if cid not in places:
+            if before != "permanently_closed":
+                kind = "review:lookup_failed" if r.get("google_place_id") else "review:no_place_id"
+                plan.note(kind, f"{name} @ {address}")
+            continue
         if not place:
-            if before not in ("permanently_closed", "not_found"):
+            if before != "permanently_closed":
                 plan.note("review:place_id_gone", f"{name} @ {address}")
             continue
         after = STATUS_MAP.get(place.get("businessStatus") or "")
         gname = (place.get("displayName") or {}).get("text") or ""
+        link = maps_url(name, r.get("google_place_id") or "")
+        # Does the place_id still describe this address?
+        conflict = bool(gpoint) and (distance_m(final, gpoint) > REVIEW_OFFSET_M or not in_tainan(*gpoint))
         if after and after != before:
             if name_similarity(name, gname) < 0.55:
-                plan.note("review:renamed", f"{name} → {gname} ({before} → {after}) @ {address}")
+                plan.note("review:renamed", f"{name}（Google 上的店名不同，{before} → {after}）@ {address} {link}")
             elif before == "permanently_closed":
-                plan.note("review:reopened", f"{name} ({after}) @ {address}")
+                plan.note("review:reopened", f"{name} ({after}) @ {address} {link}")
+            elif conflict:
+                plan.note("review:status_of_other_place", f"{name}（{before} → {after}，但位置對不上）@ {address} {link}")
             else:
                 plan.set(cid, business_status=after)
                 plan.note(f"status:{after}", f"{name} ({before}) @ {address}")
                 plan.newly_closed += after == "permanently_closed"
+                plan.newly_hidden += before == "operational"
 
-        # --- does the place_id still describe this address? ---------------------
         visible = (plan.updates.get(cid, {}).get("business_status") or before) == "operational"
-        if visible and gpoint and distance_m(final, gpoint) > REVIEW_OFFSET_M:
-            where = "台南市外" if not in_tainan(*gpoint) else f"相距 {distance_m(final, gpoint):.0f} m"
-            plan.note("review:address_conflict", f"{name} @ {address}（place id 指向{where}，Google 名稱：{gname}）")
+        if visible and conflict:
+            where = "別的地址" if in_tainan(*gpoint) else "臺南市外"
+            plan.note("review:address_conflict", f"{name}（place id 指向{where}）@ {address} {link}")
 
     _plan_inserts(plan, rows, batch, index)
     return plan
@@ -206,12 +241,19 @@ def _plan_inserts(plan: Plan, rows: list[dict[str, Any]], batch: dict[str, Any],
         plan.note("insert:new", f"{name} @ {a['address']} [{a['source']}]")
 
 
-def check_guards(plan: Plan, rows: list[dict[str, Any]]) -> list[str]:
+def check_guards(plan: Plan, rows: list[dict[str, Any]], limits: Limits = Limits()) -> list[str]:
     """Reasons to refuse writing. Empty list = safe."""
     problems = []
     visible = sum(r.get("business_status") == "operational" and not r.get("duplicate_of") for r in rows)
-    if visible and plan.newly_closed / visible > MAX_CLOSED_RATIO:
-        problems.append(f"{plan.newly_closed}/{visible} 家會被標為歇業，超過 {MAX_CLOSED_RATIO:.0%}")
+    if visible and plan.newly_closed / visible > limits.closed_ratio:
+        problems.append(f"{plan.newly_closed}/{visible} 家會被標為歇業，超過 {limits.closed_ratio:.0%}")
+    for label, n, cap in (
+        ("新標歇業", plan.newly_closed, limits.closed),
+        ("會從列表消失", plan.newly_hidden, limits.hidden),
+        ("更新列數", len(plan.updates), limits.updates),
+    ):
+        if cap is not None and n > cap:
+            problems.append(f"{label} {n} 家，超過上限 {cap}")
     for values in [*plan.updates.values(), *plan.inserts]:
         if loc := values.get("location"):
             lng, lat = map(float, loc.split("(")[1].rstrip(")").split())
@@ -230,15 +272,44 @@ def fetch_rows() -> list[dict[str, Any]]:
             return rows
 
 
-def fetch_places(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any] | None]:
+def fetch_places(
+    rows: list[dict[str, Any]], *, max_calls: int = 1000, max_failed: float = 0.05
+) -> tuple[dict[str, dict[str, Any] | None], int]:
+    """Look up every stored place_id → ({cafe_id: place, or None if gone}, API calls made).
+
+    Rows whose lookup failed are left out of the dict. Never makes more than
+    ``max_calls`` requests, retries included.
+    """
+    if not settings.google_places_api_key:
+        raise RefreshAborted("沒有設定 GOOGLE_PLACES_API_KEY")
     targets = [r for r in rows if r.get("google_place_id") and not r.get("duplicate_of")]
-    with ThreadPoolExecutor(8) as ex:
-        found = ex.map(lambda r: get_place_details(r["google_place_id"]), targets)
-        places = {r["id"]: p for r, p in zip(targets, found)}
-    missing = sum(p is None for p in places.values())
-    if targets and missing / len(targets) > 0.1:
-        raise SystemExit(f"Place Details 失敗 {missing}/{len(targets)}，像是 API 異常，停止。")
-    return places
+    if len(targets) > max_calls:
+        raise RefreshAborted(f"需要查詢 {len(targets)} 家，超過 Places 呼叫上限 {max_calls}")
+    calls, lock = 0, threading.Lock()
+    places: dict[str, dict[str, Any] | None] = {}
+
+    def look_up(r: dict[str, Any]) -> None:
+        nonlocal calls
+        for attempt in range(3):
+            with lock:
+                if calls >= max_calls:
+                    return
+                calls += 1
+            try:
+                places[r["id"]] = fetch_place_status(client, r["google_place_id"])
+                return
+            except httpx.HTTPError as exc:
+                code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+                if code and code != 429 and code < 500:
+                    return
+                time.sleep(2**attempt)
+
+    with httpx.Client(timeout=15.0) as client, ThreadPoolExecutor(8) as ex:
+        list(ex.map(look_up, targets))
+    bad = sum(places.get(r["id"]) is None for r in targets)
+    if targets and bad / len(targets) > max_failed:
+        raise RefreshAborted(f"Place Details 查不到 {bad}/{len(targets)} 家，像是 API 異常，停止")
+    return places, calls
 
 
 def apply_plan(plan: Plan) -> None:
@@ -259,7 +330,11 @@ def main() -> None:
 
     batch = json.loads(args.batch.read_text(encoding="utf-8")) if args.batch else {}
     rows = fetch_rows()
-    plan = build_plan(rows, fetch_places(rows), batch, get_index())
+    try:
+        places, _ = fetch_places(rows)
+    except RefreshAborted as exc:
+        sys.exit(str(exc))
+    plan = build_plan(rows, places, batch, get_index())
 
     for kind, lines in sorted(plan.log.items()):
         print(f"\n## {kind} ({len(lines)})")

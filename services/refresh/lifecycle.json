@@ -1,0 +1,4 @@
+{"rule": [
+  {"action": {"type": "Delete"}, "condition": {"age": 90, "matchesPrefix": ["backups/"]}},
+  {"action": {"type": "Delete"}, "condition": {"age": 400, "matchesPrefix": ["reports/2"]}}
+]}
